@@ -25,6 +25,91 @@ releases are not patched.
 Packages are published for FreeBSD 16.0-CURRENT on amd64. Building from
 source on other FreeBSD versions is supported on a best-effort basis.
 
+When the latest release is known to lack the fix for a bug that is being
+used in attacks, the README and the section below say so, from the day
+it is known until a release has the fix.
+
+## Known vulnerabilities in the latest release
+
+Written 5 December 2026. This section is removed when a release has the
+fixes; that release's notes will say so.
+
+**The latest release, 0.20.3.21, lacks the fix for a browser bug that is
+being used in attacks, and several hundred other security fixes.** It
+was released on 16 November 2026 and is built on Chromium 156.0.8078.79,
+which Google published on 29 October 2026.
+
+- **CVE-2026-125350, use after free in XML, rated High.** Fixed in
+  Chrome 157.0.8103.50 on 9 November 2026. Google's release note says:
+  "Google is aware that an exploit for CVE-2026-125350 exists in the
+  wild." CISA added it to its Known Exploited Vulnerabilities catalogue
+  on 10 November 2026 and describes it as letting a remote attacker
+  "execute arbitrary code inside the sandbox via a specially crafted
+  webpage". Google also fixed it on the Chromium 156 branch
+  (156.0.8078.96, 9 November), which shows that 156.0.8078.79 has the
+  bug.
+- **What that means in Beryllium.** "Inside the sandbox" is the process
+  that shows the page. By default Beryllium confines no process, so code
+  running there has your account's access to your files and the network.
+  Chrome's sandbox would stand between such code and the system;
+  Beryllium's default has nothing there.
+- **The other fixes.** Chrome's stable channel has had six security
+  releases since 156.0.8078.79: 157.0.8103.38 (3 November), 157.0.8103.50
+  (9 November), 157.0.8103.78 (11 November), 158.0.8127.36 (17
+  November), 158.0.8127.88 (23 November) and 158.0.8127.107 (1
+  December). Their notes count 211, 9, 83, 204, 1 and 229 security
+  fixes, 737 together, and rate 40 of them Critical. One of the Critical
+  ones is CVE-2026-134401, improper input validation in Variations (23
+  November). Some of the 737 are for code newer than 156. In the same
+  weeks Google made five updates to the Chromium 156 branch itself, the
+  last one 156.0.8078.129 on 1 December, with 314 fixes, 23 of them
+  rated Critical; 0.20.3.21 has none of those either. Google keeps the
+  details of most of these bugs restricted, so nothing is known here
+  about whether Beryllium's configuration changes what any of them can
+  reach. Assume it does not.
+
+**What to do until the next release.**
+
+- Do not open web pages you do not trust in 0.20.3.21. For those, use a
+  browser that has the current fixes.
+- The experimental renderer lockdown
+  (`--enable-features=BerylliumCapsicumRenderer`, described in the
+  README) puts the process that shows a page in capability mode, where
+  it cannot open a file by name or make a network connection. It has
+  not been tried against this exploit, it is not a complete sandbox,
+  and it does not fix the bug: it limits the harm and is no remedy.
+- 0.20.3.21 will not be patched. As the table above says, the fix ships
+  as a new release.
+
+**The update.** The next release, 0.22.7.23, is based on Helium 0.22.7
+and Chromium 158.0.8127.107, the current Chrome stable release, which
+has every fix named above. Its sources are in this repository since 5
+December 2026. It has not been built or tested yet. It is released when
+it builds and the test suite passes on it; the README will name it.
+
+**How late this is.** The fix for the exploited bug was public on 9
+November, and Helium had it on 10 November (0.21.2). Beryllium released
+0.20.3.21 a week later without it, and nothing in the project's process
+noticed until 5 December. The target is a release within 72 hours of a
+Helium release that carries security fixes
+([plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) section 1); section 9
+there records this miss and what changes.
+
+Sources: Chrome Releases, "Stable Channel Update for Desktop" of
+[3 November](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop.html),
+[9 November](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html),
+[11 November](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_01744469280.html),
+[17 November](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_01699533288.html),
+[23 November](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_01734282054.html)
+and
+[1 December 2026](https://chromereleases.googleblog.com/2026/12/stable-channel-update-for-desktop.html),
+and "Extended Stable Update for Desktop" of 9, 11, 17 and 23 November and
+[1 December 2026](https://chromereleases.googleblog.com/2026/12/extended-stable-update-for-desktop.html);
+CISA's
+[Known Exploited Vulnerabilities catalogue](https://www.cisa.gov/known-exploited-vulnerabilities-catalog),
+version 2026.12.04. The counts are those the release notes state, read
+on 5 December 2026.
+
 ## Reporting a vulnerability
 
 Use GitHub's private vulnerability reporting for this repository:

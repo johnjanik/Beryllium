@@ -49,5 +49,40 @@
     "semantic_risk": "UI: tab search shows the display scheme",
     "resolution": "Beryllium patch depends on Helium's; expected overlap",
     "test": "functional: tab search shows beryllium:// for internal pages"
+  },
+  "chrome/common/chrome_paths_linux.cc": {
+    "semantic_risk": "identity, user data: from Helium 0.22.7 its Linux branding applies on FreeBSD and names the profile directory net.imput.helium and the variable HELIUM_CONFIG_HOME; a build that kept them would not find an existing profile",
+    "resolution": "Beryllium's paths patch is written on Helium's lines and replaces them (~/.config/beryllium, BERYLLIUM_CONFIG_HOME); expected overlap",
+    "test": "freebsd/tools/tests/test_branding_names.py (no build needed); browser suite test_10_startup test_profile_and_cache_are_berylliums_own"
+  },
+  "components/crash/core/app/BUILD.gn": {
+    "semantic_risk": "behavioural: BSD takes crashpad.cc and crashpad_linux.cc out of the build; Helium renames the crash handler's file; Beryllium adds crashpad_bsd.cc with the functions Helium's code calls",
+    "resolution": "all three apply; no crash handler is started or installed on FreeBSD",
+    "test": "freebsd/tools/helium-bsd-crashpad-calls in CI (every Crashpad function Helium calls has a FreeBSD definition); test_branding_names.py (the packing list has no crash handler)"
+  },
+  "sandbox/policy/freebsd/sandbox_freebsd.cc": {
+    "semantic_risk": "security: the BSD patch makes this file, FreeBSD's sandbox stub; seven Beryllium patches build the renderer lockdown in it",
+    "resolution": "expected overlap: Beryllium's patches are written on the BSD file and are refreshed at every import; all seven apply without offset on the 158 set",
+    "test": "browser suite test_50_sandbox and test_55_capsicum on a build; freebsd/tools/tests/test_sandbox_status.py and test_lockdown_hardening.py without one"
+  },
+  "base/memory/platform_shared_memory_region_posix.cc": {
+    "semantic_risk": "security: BSD extends two Linux conditions to BSD; Beryllium creates regions as anonymous memory objects with limited rights, five lines away",
+    "resolution": "both apply",
+    "test": "browser suite test_50_sandbox test_renderer_shared_memory_is_anonymous_and_limited"
+  },
+  "base/posix/unix_domain_socket.cc": {
+    "semantic_risk": "security: BSD leaves out the peer-credential code FreeBSD lacks; Beryllium limits the rights of received descriptors, one line away",
+    "resolution": "both apply",
+    "test": "browser suite test_50_sandbox test_confined_renderer_descriptors_follow_the_policy"
+  },
+  "content/browser/renderer_host/render_process_host_impl.cc": {
+    "semantic_risk": "security: BSD extends Linux conditions to BSD and passes an OpenBSD switch on; Helium passes its fingerprinting flags to renderers; Beryllium has the browser ask the kernel about each renderer and gives renderers no swap file",
+    "resolution": "all apply; the changes are in different functions",
+    "test": "browser suite test_50_sandbox test_lockdown_log, test_an_unconfined_renderer_is_ended and test_renderers_hold_no_directories_or_writable_files"
+  },
+  "content/gpu/gpu_main.cc": {
+    "semantic_risk": "security claim: BSD extends Linux conditions to BSD; the GPU process is not confined on FreeBSD; Beryllium makes the status say so",
+    "resolution": "both apply",
+    "test": "beryllium://gpu shows \"Sandboxed: false\" (by hand, plan/12 RT-17); browser suite test_50_sandbox on a build"
   }
 }

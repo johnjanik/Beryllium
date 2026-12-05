@@ -1,7 +1,7 @@
 # Beryllium: a privacy-focused Chromium-based browser for FreeBSD.
 #
-# Derived from FreeBSD ports www/chromium (156.0.8078.47_1, ports commit
-# 6ad3e0c8) and the Helium-style source pipeline (plan/04, plan/05):
+# Derived from FreeBSD ports www/chromium (158.0.8127.36_2, ports commit
+# e4a0447f) and the Helium-style source pipeline (plan/04, plan/05):
 #   stage 0  extract Google's official -lite tarball and Helium's deps
 #   stage 1  prune prebuilt binaries          (pre-patch)
 #   stage 2  imported BSD patches, files/patch-*   (do-patch)
@@ -41,6 +41,7 @@ EXTRACT_ONLY=	${_DISTFILES:Nhelium-onboarding-*:NuBlock0_*:Nnonfree-search-engin
 USE_GITHUB=	nodefault
 GH_TUPLE=	evanw:esbuild:v${_ESBUILD_VERSION:sh}:esbuild/esbuild \
 		microsoft:TypeScript:v${TSV}:typescript/typescript \
+		google:crubit:dcf92a1baf2c8a6561ed0361502cfec20e2f65f5:crubit/third_party/rust-toolchain/lib/third_party/crubit \
 		imputnet:helium:${HELIUM_COMMIT}:helium
 
 MAINTAINER=	john.janik@gmail.com
@@ -120,11 +121,25 @@ LIB_DEPENDS=	libatk-bridge-2.0.so:accessibility/at-spi2-core \
 RUN_DEPENDS=	xdg-open:devel/xdg-utils \
 		noto-basic>0:x11-fonts/noto-basic
 
-USES=		bison compiler:c++17-lang cpe desktop-file-utils gl gmake \
+USES=		bison cargo compiler:c++17-lang cpe desktop-file-utils gl gmake \
 		go:no_targets gnome iconv:wchar_t jpeg localbase:ldflags ninja perl5 \
 		pkgconfig python:build qt:5 tar:xz xorg
 
 WITHOUT_FBSD10_FIX=	Yes
+
+# From www/chromium 158: Chromium's Rust bindings need crubit's
+# cc_bindings_from_rs, which the port builds itself from the crates in
+# Makefile.crates before GN runs. cargo does nothing else here.
+LTO_UNSAFE=		Yes
+CARGO_CARGOTOML=	${WRKSRC}/third_party/rust-toolchain/lib/third_party/crubit/Cargo.toml
+CARGO_CARGOLOCK=	${WRKSRC}/third_party/rust-toolchain/lib/third_party/crubit/Cargo.lock
+CARGO_TARGET_DIR=	${WRKSRC}/third_party/rust-toolchain/lib/third_party/crubit/target
+CARGO_BUILD_ARGS+=	-p cc_bindings_from_rs
+CARGO_ENV+=		RUSTC_BOOTSTRAP=1
+
+CARGO_INSTALL=		No
+CARGO_BUILD=		No
+CARGO_TEST=		No
 
 _ESBUILD_VERSION=	${MAKE} -C ${PORTSDIR}/devel/esbuild -V DISTVERSION
 
@@ -305,6 +320,7 @@ GNARGS_CMD=	${PYTHON_CMD} ${BERYLLIUM_FILES}/tools/gnargs-from-flags gen \
 		--helium-flags ${WRKSRC_helium}/flags.gn \
 		--fragment ${BERYLLIUM_FILES}/flags.freebsd.gn \
 		--privacy-keys ${BERYLLIUM_FILES}/gn-privacy-keys.json \
+		--port-keys ${BERYLLIUM_FILES}/gn-port-keys.json \
 		--var LOCALBASE="${LOCALBASE}" \
 		--var CXXFLAGS="${CXXFLAGS}" \
 		--var PINCLUDES="${PINCLUDES}" \
@@ -352,14 +368,25 @@ post-patch:
 	# that conflict with the BSD set are replaced by Beryllium's refreshed
 	# copies (files/beryllium/helium-refresh, same relative paths); the
 	# Helium distfile itself is never modified.
-	${RM} -r ${WRKDIR}/helium-patches
-	${CP} -R ${WRKSRC_helium}/patches ${WRKDIR}/helium-patches
+	# Since Helium 0.22.7 its own source files are no longer made by its
+	# patches: they lie in the distfile's chromium/ directory, and
+	# utils/patches.py copies them into the tree before the first patch,
+	# from the chromium/ directory beside the patches directory it is
+	# given. So both are staged side by side. Without the copy the patch
+	# step would end at the first patch that changes one of those files.
+	${RM} -r ${WRKDIR}/helium-stage
+	${MKDIR} ${WRKDIR}/helium-stage
+	${CP} -R ${WRKSRC_helium}/patches ${WRKDIR}/helium-stage/patches
+	${CP} -R ${WRKSRC_helium}/chromium ${WRKDIR}/helium-stage/chromium
 	if [ -d ${BERYLLIUM_FILES}/helium-refresh ]; then \
-		${CP} -R ${BERYLLIUM_FILES}/helium-refresh/ ${WRKDIR}/helium-patches/; \
+		${CP} -R ${BERYLLIUM_FILES}/helium-refresh/ ${WRKDIR}/helium-stage/patches/; \
 	fi
 	cd ${WRKSRC_helium} && ${SETENV} PATCH_BIN=gpatch ${PYTHON_CMD} \
-		utils/patches.py apply ${WRKSRC} ${WRKDIR}/helium-patches \
+		utils/patches.py apply ${WRKSRC} ${WRKDIR}/helium-stage/patches \
 		${BERYLLIUM_FILES}/patches
+	# The copy must have happened: one of Helium's own files is there.
+	@${TEST} -f ${WRKSRC}/components/helium_services/helium_services_helpers.cc || \
+		(${ECHO_MSG} "===> Helium's own files were not copied into the tree"; ${FALSE})
 	# Stage 5: domain substitution
 	cd ${WRKSRC_helium} && ${PYTHON_CMD} utils/domain_substitution.py apply \
 		-r domain_regex.list -f domain_substitution.list \
@@ -385,8 +412,8 @@ post-patch:
 		${BERYLLIUM_FILES}/branding ${WRKSRC}
 
 pre-configure:
-	# from www/chromium, minus the PGO profile merge (Helium sets
-	# chrome_pgo_phase=0)
+	# from www/chromium, minus the PGO profile merge: chrome_pgo_phase is
+	# 0 (a privacy key, gn-privacy-keys.json), so no profile is used
 	cd ${WRKSRC} && ${SETENV} ${CONFIGURE_ENV} ${PYTHON_CMD} \
 		./build/linux/unbundle/replace_gn_files.py --system-libraries \
 		dav1d flac fontconfig harfbuzz libdrm libpng \
@@ -413,6 +440,11 @@ pre-build:
 		${WRKSRC}/third_party/typescript/linux-amd64/src/lib/tsc
 
 do-configure:
+	@${CARGO_CARGO_RUN} build \
+		--manifest-path ${CARGO_CARGOTOML} \
+		--verbose \
+		--verbose \
+		${CARGO_BUILD_ARGS}
 	(cd ${WRKSRC}/esbuild && \
 		${LOCALBASE}/bin/node scripts/esbuild.js \
 		/usr/local/bin/esbuild --neutral && \
@@ -420,6 +452,14 @@ do-configure:
 		ln -sf ${WRKSRC}/esbuild/npm/esbuild \
 		${WRKSRC}/third_party/devtools-frontend/src/node_modules/esbuild \
 	)
+	# Rust toolchain links, before GN as in www/chromium 158: GN looks
+	# for cc_bindings_from_rs under rust_crubit_root.
+	@${MKDIR} ${WRKSRC}/third_party/rust-toolchain/bin \
+		${WRKSRC}/third_party/rust-toolchain/lib/third_party
+	${LN} -sf ${LOCALBASE}/bin/rustc ${WRKSRC}/third_party/rust-toolchain/bin/rustc
+	${LN} -sf ${LOCALBASE}/bin/rustfmt ${WRKSRC}/third_party/rust-toolchain/bin/rustfmt
+	${LN} -sf ${WRKSRC}/third_party/rust-toolchain/lib/third_party/crubit/target/release/cc_bindings_from_rs \
+		${WRKSRC}/third_party/rust-toolchain/bin/
 	# GN: bootstrap, then generated and checked arguments
 	${LN} -sf ${WRKSRC}/out/${BUILDTYPE}/gn ${WRKSRC}/buildtools/linux64/gn
 	cd ${WRKSRC} && ${SETENV} ${CONFIGURE_ENV} CC=${CC} CXX=${CXX} LD=${CXX} \
@@ -432,8 +472,6 @@ do-configure:
 	# Toolchain links, from www/chromium
 	@${MKDIR} ${WRKSRC}/third_party/node/freebsd/node-freebsd/bin
 	${LN} -sf ${LOCALBASE}/bin/node ${WRKSRC}/third_party/node/freebsd/node-freebsd/bin/node
-	@${MKDIR} ${WRKSRC}/third_party/rust-toolchain/bin
-	${LN} -sf ${LOCALBASE}/bin/rustc ${WRKSRC}/third_party/rust-toolchain/bin/rustc
 	${LN} -sf ${LOCALBASE}/bin/esbuild ${WRKSRC}/third_party/devtools-frontend/src/third_party/esbuild/esbuild
 	${LN} -sf ${LOCALBASE}/bin/gperf ${WRKSRC}/third_party/gperf/cipd/bin/gperf
 	@${MKDIR} ${WRKSRC}/buildtools/freebsd
@@ -461,10 +499,13 @@ do-install:
 .endfor
 	${INSTALL_DATA} ${WRKSRC}/out/${BUILDTYPE}/*.png ${STAGEDIR}${DATADIR}
 	${INSTALL_DATA} ${WRKSRC}/out/${BUILDTYPE}/*.pak ${STAGEDIR}${DATADIR}
-.for d in snapshot_blob.bin v8_context_snapshot.bin
+.for d in snapshot_blob.bin
 	${INSTALL_DATA} ${WRKSRC}/out/${BUILDTYPE}/${d} ${STAGEDIR}${DATADIR}
 .endfor
-	${BERYLLIUM_INSTALL_BROWSER} ${WRKSRC}/out/${BUILDTYPE}/chrome \
+	# Helium 0.22.7 names the executable helium in the build directory
+	# (helium/linux/rename-chrome-binary.patch); it is installed as
+	# beryllium, as before.
+	${BERYLLIUM_INSTALL_BROWSER} ${WRKSRC}/out/${BUILDTYPE}/helium \
 		${STAGEDIR}${DATADIR}/beryllium
 	cd ${WRKSRC}/out/${BUILDTYPE} && \
 		${COPYTREE_SHARE} "locales resources" ${STAGEDIR}${DATADIR}

@@ -9,8 +9,11 @@ the space did not respond and no tooltip appeared; the same with
 ("classic") layout the button was fine, so this checks every layout Helium
 offers, a narrow window, and with --my-settings a copy of the user's own
 settings. That found it: in the vertical tabs and dynamic layouts the Home,
-Forward and Collapse tabs buttons were zero pixels tall
-(patches/ui/beryllium-toolbar-buttons-zero-height.patch). Results: ui-home-button.txt (one row per layout) and
+Forward and Collapse tabs buttons were zero pixels tall. Up to 0.20.3.22
+Beryllium's patches/ui/beryllium-toolbar-buttons-zero-height.patch fixed
+that; from Helium 0.22.7 Helium's own toolbar-overflow.patch has the same
+change and Beryllium's patch is gone, so this test is what says the fix
+is still there. Results: ui-home-button.txt (one row per layout) and
 ui-toolbar-<layout>.txt (the window's views around the toolbar)."""
 
 import json

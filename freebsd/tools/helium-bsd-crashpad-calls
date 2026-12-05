@@ -7,7 +7,9 @@ build: FreeBSD has no Crashpad. Helium code that calls a crash_reporter::
 function defined there compiles but fails at the very end of the build,
 when chrome is linked (fifth Poudriere build, 2 November 2026).
 
-Every crash_reporter::NAME( call in a line Helium's series adds must be
+Every crash_reporter::NAME( call in a line Helium's series adds, and in
+the source files Helium ships whole (helium/chromium/, since 0.22.7; its
+crash dialog and crash settings are there now), must be
 either defined in Beryllium's FreeBSD replacement, crashpad_bsd.cc
 (patches/platform/beryllium-bsd-no-crashpad.patch), or listed in
 REVIEWED below with the reason it links on FreeBSD. Anything else fails, so
@@ -53,10 +55,45 @@ def added_lines(path):
                 yield current, line[1:]
 
 
-def helium_calls(patches_dir):
+# The name given, in place of a patch, to a call in a source file Helium
+# ships whole.
+SOURCES = "helium/chromium"
+
+
+def source_lines(sources_dir):
+    """Yield (file, line) for each line of the files Helium ships whole;
+    a path under that directory is a path in the Chromium tree."""
+    for root, dirs, files in os.walk(sources_dir):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, sources_dir).replace(os.sep, "/")
+            try:
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        yield rel, line
+            except UnicodeDecodeError:
+                continue    # an image or another binary file
+
+
+def default_sources(patches_dir):
+    """Helium's patches.py takes the files from the directory beside the
+    patches directory it is given."""
+    return os.path.join(os.path.dirname(os.path.abspath(patches_dir)), "chromium")
+
+
+def helium_calls(patches_dir, sources_dir=None):
     with open(os.path.join(patches_dir, "series"), encoding="utf-8") as f:
         series = [l.split("#", 1)[0].strip() for l in f]
     calls = []
+    if sources_dir is None:
+        sources_dir = default_sources(patches_dir)
+    if os.path.isdir(sources_dir):
+        for path, text in source_lines(sources_dir):
+            if text.lstrip().startswith("//"):
+                continue
+            for m in CALL_RE.finditer(text):
+                calls.append((SOURCES, path, m.group(1)))
     for name in filter(None, series):
         for path, text in added_lines(os.path.join(patches_dir, name)):
             if text.lstrip().startswith("//"):
@@ -76,11 +113,14 @@ def stub_definitions(fix_patch):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--patches", default=DEFAULT_PATCHES)
+    ap.add_argument("--sources",
+                    help="the source files Helium ships whole "
+                         "(default: the chromium directory beside --patches)")
     ap.add_argument("--fix-patch", default=DEFAULT_FIX)
     a = ap.parse_args(argv)
     defined = stub_definitions(a.fix_patch)
     problems = []
-    calls = helium_calls(a.patches)
+    calls = helium_calls(a.patches, a.sources)
     for patch, path, fn in calls:
         if fn in defined or (fn, path) in REVIEWED:
             continue

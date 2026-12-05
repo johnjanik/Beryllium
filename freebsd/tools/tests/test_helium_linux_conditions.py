@@ -132,6 +132,81 @@ class GuardTests(unittest.TestCase):
                             for e in data["lines"]))
 
 
+HELIUM_SOURCE = """\
+#include "chrome/bar.h"
+#if !BUILDFLAG(IS_LINUX)
+int y = 2;
+#endif
+// is_linux in prose is ignored
+"""
+
+SOURCE_FIX = FIX_PATCH + """\
+--- a/chrome/bar.cc
++++ b/chrome/bar.cc
+@@ -1,3 +1,3 @@
+ #include "chrome/bar.h"
+-#if !BUILDFLAG(IS_LINUX)
++#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_BSD)
+ int y = 2;
+"""
+
+
+class SourceFileTests(GuardTests):
+    """Helium 0.22.7 ships 305 source files whole, in the directory beside
+    its patches. A Linux condition in one of them is as wrong on FreeBSD as
+    one a patch adds, and no patch shows it."""
+
+    def setUp(self):
+        super().setUp()
+        self.sources = os.path.join(self.tmp.name, "chromium")
+        os.makedirs(os.path.join(self.sources, "chrome"))
+        with open(os.path.join(self.sources, "chrome", "bar.cc"), "w") as f:
+            f.write(HELIUM_SOURCE)
+        with open(os.path.join(self.sources, "chrome", "logo.png"), "wb") as f:
+            f.write(b"\x89PNG\xff\xfe IS_LINUX")
+
+    # The parent's tests are of patches alone and run there.
+    test_finds_only_added_linux_lines = None
+    test_new_lines_are_unreviewed_and_fail = None
+    test_bsd_like_linux_passes_when_fix_patch_changes_line = None
+    test_bsd_like_linux_fails_when_fix_patch_misses_line = None
+    test_linux_only_needs_reason = None
+    test_helium_update_adding_condition_fails = None
+    test_write_keeps_decisions = None
+
+    def test_a_condition_in_a_whole_file_is_found_beside_the_patches(self):
+        lines = hlc.helium_lines(self.patches)
+        whole = [e for e in lines if e["patch"] == hlc.SOURCES]
+        self.assertEqual(whole, [{"patch": "helium/chromium", "file": "chrome/bar.cc",
+                                  "line": "#if !BUILDFLAG(IS_LINUX)"}])
+
+    def test_it_is_unreviewed_until_decided_and_fails_the_check(self):
+        self.run_tool("--write")
+        rc, out = self.run_tool()
+        self.assertEqual(rc, 1)
+        self.assertIn("unreviewed: helium/chromium :: chrome/bar.cc", out)
+
+    def test_bsd_like_linux_needs_the_fix_patch_to_change_that_file(self):
+        self.run_tool("--write")
+        self.set_decisions("bsd-like-linux")
+        rc, out = self.run_tool()
+        self.assertEqual(rc, 1)
+        self.assertIn("does not change it: helium/chromium :: chrome/bar.cc", out)
+        with open(self.fix, "w") as f:
+            f.write(SOURCE_FIX)
+        rc, out = self.run_tool()
+        self.assertEqual((rc, out.strip()), (0, "helium-linux-conditions: OK (3 reviewed lines)"))
+
+    def test_a_file_that_is_not_text_is_passed_over(self):
+        self.assertNotIn("chrome/logo.png", [e["file"] for e in hlc.helium_lines(self.patches)])
+
+    def test_another_directory_can_be_named(self):
+        elsewhere = os.path.join(self.tmp.name, "elsewhere")
+        os.makedirs(elsewhere)
+        lines = hlc.helium_lines(self.patches, elsewhere)
+        self.assertEqual([e["patch"] for e in lines], ["helium/foo.patch"] * 2)
+
+
 @unittest.skipUnless(os.path.exists(os.path.join(REPO, "helium", "patches", "series")),
                      "helium submodule not checked out")
 class RepositoryTests(unittest.TestCase):

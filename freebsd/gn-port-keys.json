@@ -1,0 +1,8 @@
+{
+  "_comment": "GN keys that helium/flags.gn sets and that the FreeBSD port decides instead. gnargs-from-flags drops Helium's value for each and reports it; flags.freebsd.gn or a port option (--arg) may then set the key. A key listed here must not be privacy-tagged (freebsd/privacy/gn-privacy-keys.json). The check fails when Helium stops setting a listed key, so the list stays as short as it can be. The value is the reason.",
+  "use_siso": "Helium builds with Siso. The port builds with ninja, as www/chromium does.",
+  "symbol_level": "The port's DEBUG option decides: 0, or 1 for a debug build. Helium sets 1 for the symbols of its crash reports, which FreeBSD does not send (no crashpad).",
+  "blink_symbol_level": "The port's DEBUG option decides, with symbol_level.",
+  "ffmpeg_branding": "The port's CODECS option decides, and the port configures ffmpeg for the same branding before GN runs.",
+  "proprietary_codecs": "The port's CODECS option decides, with ffmpeg_branding."
+}

@@ -40,7 +40,10 @@ Purpose: Phase 2 increment 4 (plan/14-RENDERER-SANDBOX.md; feature matrix
   the file path.
 Stage: 4 (Beryllium series). Depends on the imported FreeBSD patch
   patch-base_memory_platform__shared__memory__region__posix.cc (stage 2).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. Not yet
   compiled.
 Test: freebsd/tests/browser/tests/test_50_sandbox.py

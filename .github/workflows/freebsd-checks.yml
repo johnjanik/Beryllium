@@ -42,6 +42,7 @@ jobs:
           --helium-flags helium/flags.gn
           --fragment freebsd/ports/www/beryllium/files/beryllium/flags.freebsd.gn
           --privacy-keys freebsd/ports/www/beryllium/files/beryllium/gn-privacy-keys.json
+          --port-keys freebsd/ports/www/beryllium/files/beryllium/gn-port-keys.json
       - name: BSD patch review debt (advisory until the first full review, RT-10)
         run: ./freebsd/tools/import-bsd-patches check > review-debt.txt; head -n 1 review-debt.txt
       - name: Manual pages (structure, then mandoc lint)

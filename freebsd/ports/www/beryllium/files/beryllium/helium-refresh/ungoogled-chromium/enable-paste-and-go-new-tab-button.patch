@@ -1,11 +1,11 @@
 Beryllium refresh of helium/patches/ungoogled-chromium/enable-paste-and-go-new-tab-button.patch
-Original sha256: 0b13523199bb613268a9caa39e74f80cda44e0ef3b37ed74672720f36ba4a49f
-Refreshed: 2026-11-02 against Chromium 156.0.8078.79 with the imported BSD set, by freebsd/tools/patch-conflicts
+Original sha256: 97d90e11b8936784d87503a84abfed4eb78047add0de8a26fd4b2e2e8878efca
+Refreshed: 2026-12-05 against Chromium 158.0.8127.107 with the imported BSD set, by freebsd/tools/patch-conflicts
 Reason: the BSD set changes lines this patch uses as context; the
   refreshed sections are three-way merges and make the same change.
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -1422,9 +1422,6 @@
+@@ -1418,9 +1418,6 @@
  }
  
  void NewTabFromClipboardURL(BrowserWindowInterface* browser) {
@@ -15,7 +15,7 @@ Reason: the BSD set changes lines this patch uses as context; the
      ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
      CHECK(clipboard)
          << "Clipboard instance is not available, cannot proceed with "
-@@ -1454,8 +1451,6 @@
+@@ -1450,8 +1447,6 @@
                }
              },
              browser->GetWeakPtr()));
@@ -26,7 +26,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  void CloseTab(BrowserWindowInterface* browser) {
 --- a/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc
-@@ -245,13 +245,11 @@
+@@ -225,13 +225,11 @@
      new_tab_button_->GetViewAccessibility().SetName(
          l10n_util::GetStringUTF16(IDS_ACCNAME_NEWTAB));
  

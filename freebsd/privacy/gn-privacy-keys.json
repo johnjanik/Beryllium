@@ -1,5 +1,5 @@
 {
-  "_comment": "Privacy-relevant GN keys (plan/07 section 2). Values are what Beryllium requires. Only helium/flags.gn may set these; flags.freebsd.gn and port options may not. gnargs-from-flags check fails if helium/flags.gn changes any of them, so a Helium update that touches privacy flags needs a reviewed change to this file.",
+  "_comment": "Privacy-relevant GN keys (plan/07 section 2). Values are what Beryllium requires. flags.freebsd.gn and port options may not set these. When helium/flags.gn sets one, gnargs-from-flags fails unless the value is the one recorded here, so a Helium update that changes a privacy flag needs a reviewed change to this file. When helium/flags.gn does not set one, gnargs-from-flags sets it to the recorded value: Helium 0.22.7 stopped stating chrome_pgo_phase, enable_hangout_services_extension, enable_service_discovery and the three google_* keys because they restate GN's defaults on its platforms, and Beryllium does not rely on a default for any of them. chrome_pgo_phase is the one whose default differs here: an official FreeBSD build would otherwise use Google's Linux profile.",
   "chrome_pgo_phase": "0",
   "disable_fieldtrial_testing_config": "true",
   "enable_hangout_services_extension": "false",

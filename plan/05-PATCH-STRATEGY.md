@@ -106,7 +106,8 @@ of conflicts; the roadmap budgets that experiment.
 
 ```text
 Beryllium/
-  helium/                             # submodule: Helium's patches/series, flags.gn, lists, utils/ (never edited)
+  helium/                             # submodule: Helium's patches/series, flags.gn, lists, utils/ (never edited);
+                                      # from 0.22.7 also chromium/: Helium's own source files, whole
   patches/
     series                            # Beryllium series, applied after helium/patches/series
     platform/                         # FreeBSD counterparts of helium-linux's 7 platform patches
@@ -134,6 +135,21 @@ Beryllium/
     patch-matrix                      # produce the conflict matrix (section 6)
     build-manifest                    # emit the per-build provenance manifest
 ```
+
+Since Helium 0.22.7 (5 December 2026) a layer has a second form. The
+files that are Helium's own, 305 of them, are no longer made by its
+patches: they lie whole in `helium/chromium/`, and Helium's patch script
+copies them into the tree before the first patch of stage 3, from the
+`chromium/` directory beside the patches directory it is given. Its
+Linux, macOS and Windows patches are part of the one series, and the
+Linux ones take effect on FreeBSD wherever they use GN's `is_linux`.
+Three things follow for Beryllium. The port stages `chromium/` beside
+its staged copy of the patches, and stops if the copy did not happen.
+A Beryllium patch can change one of those files like any other, since
+stage 4 comes after the copy. And every tool that reads Helium's code
+has to read the whole files as well as the patches
+(`helium-linux-conditions`, `helium-bsd-crashpad-calls`, and the two
+tests `test_branding_names.py` and `test_no_builtin_servers.py`).
 
 Rules:
 

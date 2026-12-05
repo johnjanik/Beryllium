@@ -15,7 +15,10 @@ Purpose: Helium shows its WebUI pages under helium:// (helium://settings,
   Typing helium:// behaves like any other unknown scheme.
 Stage: 4 (Beryllium series), applied after helium/patches/series.
 Depends on: helium/core/override-chrome-protocol.patch.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca).
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca).
 Not covered here: user-visible strings in .grd/.xtb files, which
   helium/utils/name_substitution.py rewrites from chrome:// to helium://.
   Beryllium's string substitution step must map helium:// to beryllium://
@@ -54,7 +57,7 @@ security-review: required (changes the value of a registered WebUI scheme)
    } else {
 --- a/components/url_formatter/url_fixer.cc
 +++ b/components/url_formatter/url_fixer.cc
-@@ -39,7 +39,7 @@
+@@ -40,7 +40,7 @@
  
  // Hardcode these constants to avoid dependences on //chrome and //content.
  const char kChromeUIScheme[] = "chrome";

@@ -1,11 +1,11 @@
 Beryllium refresh of helium/patches/helium/core/remove-unused-ai-resources.patch
-Original sha256: 1666132c4b74c0efc60974e01e847db7c6b27b55ece3ad339cbbfa94b054ff44
-Refreshed: 2026-11-02 against Chromium 156.0.8078.79 with the imported BSD set, by freebsd/tools/patch-conflicts
+Original sha256: bddb935034fa4a8e4dc9a1b4bad9554d14a77cd366851df97fd790c0f99b47ab
+Refreshed: 2026-12-05 against Chromium 158.0.8127.107 with the imported BSD set, by freebsd/tools/patch-conflicts
 Reason: the BSD set changes lines this patch uses as context; the
   refreshed sections are three-way merges and make the same change.
 --- a/chrome/chrome_paks.gni
 +++ b/chrome/chrome_paks.gni
-@@ -126,9 +126,6 @@ template("chrome_extra_paks") {
+@@ -142,9 +142,6 @@ template("chrome_extra_paks") {
        "$root_gen_dir/chrome/browser_resources.pak",
        "$root_gen_dir/chrome/chrome_unscaled_resources.pak",
        "$root_gen_dir/chrome/common_resources.pak",
@@ -15,7 +15,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "$root_gen_dir/chrome/saved_tab_groups_unsupported_resources.pak",
        "$root_gen_dir/components/autofill/core/browser/geo/autofill_address_rewriter_resources.pak",
        "$root_gen_dir/components/autofill/core/browser/geo/autofill_alternative_state_name_map_resources.pak",
-@@ -215,12 +212,9 @@ template("chrome_extra_paks") {
+@@ -241,12 +238,9 @@ template("chrome_extra_paks") {
        sources += [
          "$root_gen_dir/chrome/about_sys_resources.pak",
          "$root_gen_dir/chrome/access_code_cast_resources.pak",
@@ -28,7 +28,7 @@ Reason: the BSD set changes lines this patch uses as context; the
          "$root_gen_dir/chrome/browser/indigo/resources/indigo_browser_resources.pak",
          "$root_gen_dir/chrome/certificate_manager_resources.pak",
          "$root_gen_dir/chrome/contextual_cueing_internals_resources.pak",
-@@ -231,13 +225,10 @@ template("chrome_extra_paks") {
+@@ -257,13 +251,10 @@ template("chrome_extra_paks") {
          "$root_gen_dir/chrome/drive_picker_host_untrusted_resources.pak",
          "$root_gen_dir/chrome/feedback_resources.pak",
          "$root_gen_dir/chrome/gaia_auth_host_resources.pak",
@@ -42,7 +42,7 @@ Reason: the BSD set changes lines this patch uses as context; the
          "$root_gen_dir/chrome/new_tab_footer_resources.pak",
          "$root_gen_dir/chrome/omnibox_everywhere_resources.pak",
          "$root_gen_dir/chrome/omnibox_popup_resources.pak",
-@@ -508,10 +499,7 @@ template("chrome_extra_paks") {
+@@ -531,10 +522,7 @@ template("chrome_extra_paks") {
      }
  
      if (is_win || is_mac || is_linux || is_chromeos || is_desktop_android) {
@@ -54,7 +54,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        deps += [
          "//chrome/browser/resources/discards:resources",
          "//chrome/browser/ttc/resources",
-@@ -519,14 +507,12 @@ template("chrome_extra_paks") {
+@@ -542,14 +530,12 @@ template("chrome_extra_paks") {
      }
  
      if (is_win || is_mac || is_linux || is_chromeos) {
@@ -69,7 +69,7 @@ Reason: the BSD set changes lines this patch uses as context; the
          "$root_gen_dir/chrome/extensions_resources.pak",
          "$root_gen_dir/extensions/extensions_renderer_generated_resources.pak",
          "$root_gen_dir/extensions/extensions_renderer_resources.pak",
-@@ -568,7 +554,6 @@ template("chrome_extra_paks") {
+@@ -597,7 +583,6 @@ template("chrome_extra_paks") {
      }
  
      if (enable_compose) {
@@ -79,10 +79,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/browser/extensions/component_loader.cc
 +++ b/chrome/browser/extensions/component_loader.cc
-@@ -812,8 +812,6 @@ void ComponentLoader::AddDefaultComponen
-   }
+@@ -840,8 +840,6 @@ void ComponentLoader::AddDefaultComponen
  
    AddAimEligibilityExtension();
+   AddNewTabPageExtension();
 -  AddGlicExtension();
 -  AddContextualTasksExtension();
  
@@ -90,7 +90,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
 --- a/chrome/browser/resources/BUILD.gn
 +++ b/chrome/browser/resources/BUILD.gn
-@@ -524,7 +524,6 @@ repack("dev_ui_paks") {
+@@ -534,7 +534,6 @@ repack("dev_ui_paks") {
      "$root_gen_dir/chrome/subresource_filter_internals_resources.pak",
      "$root_gen_dir/chrome/suggest_internals_resources.pak",
      "$root_gen_dir/chrome/usb_internals_resources.pak",
@@ -149,7 +149,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        std::make_unique<printing::PrintPreviewUIUntrustedConfig>());
 --- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
 +++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
-@@ -273,10 +273,8 @@
+@@ -280,10 +280,8 @@
    map.AddWebUIConfig(std::make_unique<chromeos::DeviceLogUIConfig>());
    map.AddWebUIConfig(std::make_unique<CrashesUIConfig>());
    map.AddWebUIConfig(std::make_unique<commerce::CommerceInternalsUIConfig>());
@@ -160,7 +160,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    map.AddWebUIConfig(
        std::make_unique<security_interstitials::ConnectionHelpUIConfig>());
    map.AddWebUIConfig(
-@@ -289,8 +287,6 @@
+@@ -296,8 +294,6 @@
    map.AddWebUIConfig(std::make_unique<DownloadInternalsUIConfig>());
    map.AddWebUIConfig(std::make_unique<FamilyLinkUserInternalsUIConfig>());
    map.AddWebUIConfig(std::make_unique<FlagsUIConfig>());
@@ -169,7 +169,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    map.AddWebUIConfig(std::make_unique<GCMInternalsUIConfig>());
    map.AddWebUIConfig(
        std::make_unique<
-@@ -353,7 +349,6 @@
+@@ -365,7 +361,6 @@
    map.AddWebUIConfig(std::make_unique<media_router::CastFeedbackUIConfig>());
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
    map.AddWebUIConfig(std::make_unique<media_router::AccessCodeCastUIConfig>());
@@ -177,7 +177,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    map.AddWebUIConfig(std::make_unique<AppServiceInternalsUIConfig>());
    map.AddWebUIConfig(std::make_unique<BookmarksSidePanelUIConfig>());
    map.AddWebUIConfig(std::make_unique<BookmarksUIConfig>());
-@@ -515,7 +510,6 @@
+@@ -529,7 +524,6 @@
  
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
      BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)

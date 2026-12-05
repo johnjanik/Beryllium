@@ -16,8 +16,10 @@ Purpose: Helium's canvas noise is called in four places: getImageData(),
   read to a new CanvasNoisingHelper::MaybeNoiseWebGLReadback() when the
   read is RGBA and UNSIGNED_BYTE. That runs Helium's 8-bit noise over the
   pixels with the site's canvas token, anchored to the framebuffer
-  coordinates of the read, so that two reads of one place agree and a
-  read in pieces gets the noise of a read in one. It follows the pack
+  coordinates of the read, so that two reads of one place agree and the
+  inside of a read in pieces gets the noise of a read in one (a pixel on
+  the edge of a piece is noised from the pixels of the piece alone, as it
+  always was). It follows the pack
   parameters (alignment, and in WebGL 2 row length and skipped rows and
   pixels), so that none of them is a way round; a layout it cannot place
   in the destination is handed back as zeros.
@@ -49,29 +51,49 @@ Purpose: Helium's canvas noise is called in four places: getImageData(),
   flat; the per-site exception to the noise is the way out. A multi-pixel
   pick that straddles the edge of an object gets noised edge pixels. And
   if the GL read itself fails, the bytes noised are the page's own.
-Stage: 4 (Beryllium series). Depends on helium/core/noise/canvas.patch,
-  which creates the helper, and on
+Stage: 4 (Beryllium series). Depends on Helium's noise helper
+  (third_party/blink/renderer/core/helium_noise/, one of the files Helium
+  0.22.7 ships whole under helium/chromium/; before that
+  helium/core/noise/canvas.patch created it), and on
   privacy/beryllium-noise-snapshot-channel-order.patch, which changes the
   same file before it.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
-  FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. First
-  built in 0.20.3.18 (released 12 November 2026); this header was brought
-  up to date for 0.20.3.19 and the code below it is as built. Before
-  that build, the new function, with the 8-bit path of the
-  helper it calls, and the layout arithmetic added to ReadPixelsHelper()
-  were compiled verbatim outside the tree against Chromium's own
-  base/containers/span.h, base/numerics/checked_math.h and
-  byte_conversions.h (clang 18, libc++, C++23, with -Wall -Wextra
-  -Wshorten-64-to-32 -Wsign-compare -Wimplicit-int-conversion: no warning
-  in the new code) and run on 240 cases of images, pack parameters,
-  offsets and buffer sizes: the output is the Python model's
-  (freebsd/privacy/noise-hash/model.py, webgl_readback) in every case;
-  39 flat fills of 39 and 16 one-pixel reads of 16 came back exact; 9
-  buffers too small for their layout came back as zeros. What that did
-  not compile: the three lines that call the helper from the WebGL
-  context (GetPackPixelStoreParams(), Host()->GetTopExecutionContext(),
-  ByteSpanMaybeShared().subspan()), each used elsewhere in that file in
-  the same form; the build compiled them.
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; not built in the browser on these yet. First
+  built in 0.20.3.18 (released 12 November 2026) on Chromium 156 and
+  Helium 0.20.3.
+  The function was written again for this refresh. Helium 0.22.7 rewrote
+  its noise: a pixel is noised from a NoiseSource (the quantised pixels of
+  a rectangle of the canvas) through a callback, so that a partial
+  getImageData() gets the noise of a whole one, and the two functions the
+  old code called (HeliumNoisePixels() with a width and a height, and
+  GetPixelAt()) are gone. The old hunk still applied, because it only
+  adds a function at the end of the file, and would not have compiled.
+  The arithmetic of the noise is unchanged, and so is what this function
+  hands back: the read is noised as a canvas of its own, placed at its
+  framebuffer coordinates, with uniform neighbourhoods left exact. Two
+  things are new: a read whose rectangle does not fit in int coordinates
+  (it ends past the largest int, or starts at the smallest) is handed back
+  as zeros, because Helium's code now places the read on a gfx::Rect; and
+  the uniform pixels are skipped before they are noised, where the old
+  code noised them and put them back.
+  Checked before the build, 5 December 2026: Helium's anonymous namespace
+  of canvas_noising_helper.cc and this function, both verbatim from the
+  patched tree, compiled outside it (clang 18, libc++ 18, C++23) against
+  Chromium 158's own base/containers/span.h, base/numerics, base/check.h,
+  ui/gfx/geometry/rect.h and rect.cc, Skia's SkVx.h, SkHalf.h and
+  SkColorType.h and the patched helium_noise_hash.cc, with stand-ins for
+  Blink's Vector (over std::vector), ExecutionContext and the feature
+  list. The old function fails that compile with the three errors named
+  above. Run on 295 cases of images, pack layouts, offsets and buffer
+  sizes, also under the address and undefined-behaviour sanitizers: the
+  output is the Python model's (freebsd/privacy/noise-hash/model.py,
+  webgl_readback) in every case; 50 flat fills of 50 and 20 one-pixel
+  reads of 20 came back exact; 24 layouts it cannot place or index came
+  back as zeros. What that did not compile: Blink's real Vector (the
+  function uses its sized constructor, operator[] and conversion to
+  base::span, each as Helium's code beside it does), and the three lines
+  that call the helper from the WebGL context, which are as built in
+  0.20.3.18 and whose names are still in Chromium 158.
 Test: freebsd/privacy/noise-hash/battery. On 0.20.3.17 "A canvas copied
   into a WebGL texture reads back exact, without noise" reads 30 of 30 and
   must read 0 of 30, with "reads back with the noise of getImageData" at
@@ -83,6 +105,9 @@ Test: freebsd/privacy/noise-hash/battery. On 0.20.3.17 "A canvas copied
   squares changed 112 to 123 of 1,024 pixels, the model's 111 to 123.
   The battery's self-test runs these rows against stand-in noise
   that behaves as this patch intends. Feature matrix row P-FPR-07.
+  Those readings are of the code before this refresh; the first build on
+  Helium 0.22.7 needs the battery run again, and its WebGL rows are the
+  check of this rewrite in the browser.
 security-review: not required for the sandbox (renderer-only, no new
   input from outside the page, no new privilege). It changes what a web
   API returns: a compatibility review is the first build's battery run and
@@ -101,7 +126,7 @@ security-review: not required for the sandbox (renderer-only, no new
  #include "third_party/blink/renderer/core/core_export.h"
  #include "third_party/blink/renderer/core/execution_context/execution_context.h"
  #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
-@@ -31,6 +35,21 @@
+@@ -32,6 +36,21 @@
                                    int source_x,
                                    int source_y);
  
@@ -125,8 +150,8 @@ security-review: not required for the sandbox (renderer-only, no new
  };
 --- a/third_party/blink/renderer/core/helium_noise/canvas_noising_helper.cc
 +++ b/third_party/blink/renderer/core/helium_noise/canvas_noising_helper.cc
-@@ -640,4 +640,83 @@
-                                 source_x, source_y);
+@@ -671,4 +671,104 @@
+   return true;
  }
  
 +// static
@@ -150,12 +175,18 @@ security-review: not required for the sandbox (renderer-only, no new
 +  end *= static_cast<size_t>(height - 1);
 +  end += first_pixel_offset;
 +  end += row_bytes;
-+  // GetPixelAt() indexes with int.
++  // The noise indexes pixels with int, and places them on a gfx::Rect, which
++  // shortens a rectangle that would pass the largest int and looks one pixel
++  // to the left of and above the rectangle's origin.
 +  base::CheckedNumeric<int> last_index = width;
 +  last_index *= height;
 +  last_index *= kChannelsPerPixel;
++  const gfx::Rect read_rect(source_x, source_y, width, height);
 +  if (!end.IsValid() || end.ValueOrDie() > destination.size() ||
-+      row_stride < row_bytes || !last_index.IsValid()) {
++      row_stride < row_bytes || !last_index.IsValid() ||
++      read_rect.width() != width || read_rect.height() != height ||
++      source_x == std::numeric_limits<int>::min() ||
++      source_y == std::numeric_limits<int>::min()) {
 +    // Not a layout this code knows, or more than it can index. Nothing is
 +    // handed back unnoised.
 +    std::ranges::fill(destination, 0u);
@@ -163,8 +194,8 @@ security-review: not required for the sandbox (renderer-only, no new
 +  }
 +
 +  // Gather the rows into one block, as the noise wants them.
-+  std::vector<uint8_t> block(
-+      CheckedPixelStorageSize(width, height, sizeof(uint8_t)));
++  Vector<uint8_t> block(base::checked_cast<wtf_size_t>(
++      CheckedPixelStorageSize(width, height, sizeof(uint8_t))));
 +  base::span<uint8_t> pixels(block);
 +  for (int y = 0; y < height; ++y) {
 +    pixels.subspan(y * row_bytes, row_bytes)
@@ -172,34 +203,49 @@ security-review: not required for the sandbox (renderer-only, no new
 +                                       row_bytes));
 +  }
 +
++  // The read is noised as a canvas of its own, placed where it was read in
++  // the framebuffer: the noise of a pixel on the read's edge is computed
++  // from the pixels of the read alone. (Since Helium 0.22.7 getImageData()
++  // takes the pixels around a partial read from the canvas snapshot. A WebGL
++  // read has no snapshot to take them from.)
++  const NoiseSource source{read_rect, read_rect,
++                           QuantizePixels(kRGBA_8888_SkColorType, pixels)};
++
 +  // The noise moves about one pixel in four of a flat area by one level. A
 +  // WebGL page reads flat areas back for their exact values: the color under
 +  // the pointer names the object drawn there. A pixel whose whole
-+  // neighborhood in this read is one exact color is therefore put back as it
++  // neighborhood in this read is one exact color is therefore left as it
 +  // was read; it tells a page nothing that one pixel of it would not.
-+  const std::vector<uint8_t> original(block);
-+  const base::span<const uint8_t> source_pixels(original);
-+
-+  HeliumNoisePixels(*token_hash, pixels, width, height, source_x, source_y);
-+
-+  for (int y = 0; y < height; ++y) {
-+    for (int x = 0; x < width; ++x) {
-+      auto source_pixel = GetPixelAt(x, y, width, source_pixels);
-+      const uint32_t value = base::U32FromLittleEndian(source_pixel);
-+      bool uniform = true;
-+      for (int dy = -1; dy <= 1 && uniform; ++dy) {
-+        const int sample_y = std::clamp(y + dy, 0, height - 1);
-+        for (int dx = -1; dx <= 1 && uniform; ++dx) {
-+          const int sample_x = std::clamp(x + dx, 0, width - 1);
-+          uniform = base::U32FromLittleEndian(GetPixelAt(
-+                        sample_x, sample_y, width, source_pixels)) == value;
++  const auto is_uniform = [&source, width, height](size_t index) {
++    const int position = base::checked_cast<int>(index);
++    const int x = position % width;
++    const int y = position / width;
++    const uint32_t value =
++        source.pixels[base::checked_cast<wtf_size_t>(position)];
++    for (int dy = -1; dy <= 1; ++dy) {
++      const int sample_y = std::clamp(y + dy, 0, height - 1);
++      for (int dx = -1; dx <= 1; ++dx) {
++        const int sample_x = std::clamp(x + dx, 0, width - 1);
++        if (source.pixels[base::checked_cast<wtf_size_t>(
++                sample_x + sample_y * width)] != value) {
++          return false;
 +        }
 +      }
-+      if (uniform) {
-+        GetPixelAt(x, y, width, pixels).copy_from(source_pixel);
-+      }
 +    }
-+  }
++    return true;
++  };
++
++  HeliumNoisePixels(*token_hash, source, read_rect,
++                    [pixels, &is_uniform](size_t index,
++                                          HeliumNoiseHash& coordinate_hash,
++                                          const RgbNoise& rgb_noise) {
++                      if (is_uniform(index)) {
++                        return;
++                      }
++                      HeliumNoisePixel(
++                          GetPixel<kChannelsPerPixel>(pixels, index),
++                          coordinate_hash, rgb_noise);
++                    });
 +
 +  for (int y = 0; y < height; ++y) {
 +    destination.subspan(first_pixel_offset + y * row_stride, row_bytes)
@@ -219,7 +265,7 @@ security-review: not required for the sandbox (renderer-only, no new
  #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
  #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
  #include "third_party/blink/renderer/core/html/canvas/image_data.h"
-@@ -5376,6 +5377,39 @@
+@@ -5457,6 +5458,39 @@
      }
      ContextGL()->ReadPixels(x, y, width, height, format, type, data);
    }

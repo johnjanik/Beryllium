@@ -35,7 +35,10 @@ Purpose: the owner saw the browser window flicker when moving the mouse
   --disable-features=BerylliumWaylandWaitForGpu turns it off.
 Stage: 4 (Beryllium series). Depends on the imported BSD patches named
   above (stage 2).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench.
 Known gap: a proper fix is explicit sync (sync_file or DRM syncobj
   support on FreeBSD for NVIDIA, and KWin offering

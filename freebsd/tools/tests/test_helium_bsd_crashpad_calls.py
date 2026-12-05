@@ -94,6 +94,54 @@ class GuardTests(unittest.TestCase):
         self.assertIn("DumpWithoutCrashing", out)
 
 
+class SourceFileTests(GuardTests):
+    """Since Helium 0.22.7 its crash dialog and crash settings are source
+    files shipped whole, beside the patches. Their calls fail at the link
+    like any other, and no patch shows them."""
+
+    def setUp(self):
+        super().setUp()
+        self.sources = os.path.join(self.tmp.name, "chromium")
+        os.makedirs(os.path.join(self.sources, "chrome", "browser"))
+        with open(os.path.join(self.sources, "chrome", "browser", "dialog.cc"), "w") as f:
+            f.write("void G() {\n"
+                    "  // crash_reporter::InAComment();\n"
+                    "  crash_reporter::GetReports(&reports);\n"
+                    "  crash_reporter::RequestSingleCrashUpload(id);\n"
+                    "}\n")
+        with open(os.path.join(self.sources, "chrome", "browser", "icon.png"), "wb") as f:
+            f.write(b"\x89PNG\xff crash_reporter::InAnImage(")
+
+    # The parent's tests are of patches alone and run there.
+    test_stub_definitions_parsed = None
+    test_defined_calls_pass_and_comments_ignored = None
+    test_missing_stub_fails_like_the_linker = None
+    test_new_helium_call_fails = None
+
+    def test_a_call_in_a_whole_file_is_found(self):
+        calls = hbcc.helium_calls(self.patches)
+        self.assertIn(("helium/chromium", "chrome/browser/dialog.cc", "GetReports"), calls)
+        self.assertNotIn("InAComment", [c[2] for c in calls])
+        self.assertNotIn("InAnImage", [c[2] for c in calls])
+
+    def test_a_call_the_stand_in_lacks_fails_and_is_named_with_its_file(self):
+        rc, out = self.run_tool()
+        self.assertEqual(rc, 1)
+        self.assertIn("helium/chromium :: chrome/browser/dialog.cc :: "
+                      "crash_reporter::RequestSingleCrashUpload", out)
+        self.assertNotIn("crash_reporter::GetReports", out)
+
+    def test_it_passes_once_the_stand_in_defines_it(self):
+        with open(self.fix, "w") as f:
+            f.write(FIX_PATCH.replace(
+                "+}  // namespace crash_reporter",
+                "+void RequestSingleCrashUpload(const std::string& local_id) {}\n"
+                "+\n+}  // namespace crash_reporter"))
+        rc, out = self.run_tool()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("4 calls", out)
+
+
 @unittest.skipUnless(os.path.exists(os.path.join(REPO, "helium", "patches", "series")),
                      "helium submodule not checked out")
 class RepositoryTests(unittest.TestCase):

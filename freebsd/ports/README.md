@@ -6,9 +6,15 @@ Google's official Chromium `-lite` tarball, the imported FreeBSD patch set
 `helium` submodule pins), and Beryllium's own patches (`files/beryllium/`).
 `www/beryllium-devel` is the same build under a separate package name.
 
-Status: **builds and runs**. The 16.0-CURRENT build of 3 November 2026 is
-released as v0.20.3.1-1; what works and what is tested is in
-`plan/13-FEATURE-MATRIX.md`.
+Status: **builds and runs** up to 0.20.3.22. The 16.0-CURRENT build of
+3 November 2026 is released as v0.20.3.1-1; what works and what is tested
+is in `plan/13-FEATURE-MATRIX.md`.
+
+Since 5 December 2026 the port is at **0.22.7.23**: Helium 0.22.7 on
+Chromium 158.0.8127.107, the security update. **It has not been built
+yet.** Steps 8 and 9 below have a part that applies to this update only,
+and "What to expect from the first builds" at the end says where the
+first build is most likely to stop.
 
 `install.sh --build` at the top of the repository runs the steps below
 for you (with `--dry-run` to see them first). Follow them by hand to
@@ -45,7 +51,7 @@ cd ~/Beryllium
 git checkout main && git pull && git submodule update --init
 ```
 
-Check: `git -C helium describe --tags` prints `0.20.3`.
+Check: `git -C helium describe --tags` prints `0.22.7`.
 
 ### Step 2 (root): host tools
 
@@ -169,16 +175,57 @@ Repeat step 3 after every `git pull`:
 freebsd/tools/sync-port --check
 ```
 
+After a Chromium update, also bring `/usr/ports` up to date. The port is
+derived from FreeBSD's `www/chromium` at a ports commit of that week
+(for 0.22.7.23: `e4a0447f`, 5 December 2026) and expects the build
+dependencies of that tree. With an older tree Poudriere finds the
+official packages newer than its ports, and compiles the dependencies
+itself or fails on one.
+
+```sh
+doas git -C /usr/ports pull
+```
+
 ### Step 9 (root, then you): only after a Helium update
 
-For Helium 0.20.3 this is done: `distinfo` pins every distfile, including
-the Helium source archive (`imputnet-helium-2f81b9ca...`). Skip to step 10.
+After the `helium` submodule moves to a new Helium release, the
+distfiles change: a new Chromium tarball, a new Helium source archive,
+and whatever else Helium and FreeBSD's port pinned anew. `distinfo` has
+to hold a checksum for each. This step downloads them all (about 1.2 GB
+for 0.22.7.23, mostly the Chromium tarball) into the cache Poudriere
+uses, and checks them.
 
-After the `helium` submodule moves to a new Helium release, `distinfo`
-lacks the new Helium archive, which this project's automation cannot
-download. Record it once, as below. This also downloads all the other
-distfiles (about 2.2 GB, mostly the Chromium tarball) into the cache
-Poudriere uses, so it takes a while.
+**For Helium 0.22.7 `distinfo` is already written, and one line of it is
+unconfirmed.** Every checksum in it was taken from a file that was
+downloaded and hashed, or from FreeBSD's own `distinfo`, except the
+Helium source archive (`imputnet-helium-9182fe6c...`): the place this
+update was prepared in could not download it. Its checksum was computed
+from the tagged commit, the way GitHub makes the archive. The same
+computation gives the pinned checksum of the 0.20.3 archive exactly, so
+it should be right. The fetch decides.
+
+Fetch everything and check it against `distinfo`, changing nothing:
+
+```sh
+doas make -C freebsd/ports/www/beryllium PORTSDIR=/usr/ports DISTDIR=/usr/ports/distfiles checksum
+```
+
+Check: it ends without a `Checksum mismatch` line. Then skip to step 10.
+
+If the only mismatch is the `imputnet-helium-...` archive, GitHub's
+archive is not byte for byte the one computed. Compare its contents with
+the submodule before trusting it:
+
+```sh
+mkdir -p /tmp/helium-archive && tar -xzf /usr/ports/distfiles/imputnet-helium-9182fe6c33ea1a8d6cd6e2ee698579e626889ddc_GH0.tar.gz -C /tmp/helium-archive
+```
+
+```sh
+diff -r -x .git /tmp/helium-archive/helium-9182fe6c33ea1a8d6cd6e2ee698579e626889ddc helium && echo same contents
+```
+
+If that prints `same contents`, record the checksum of the archive as
+fetched:
 
 ```sh
 doas make -C freebsd/ports/www/beryllium PORTSDIR=/usr/ports DISTDIR=/usr/ports/distfiles makesum
@@ -197,11 +244,11 @@ git diff freebsd/ports/www/beryllium/distinfo
 ```
 
 Check: the diff changes only the two `imputnet-helium-...` lines (SHA256
-and SIZE) and `TIMESTAMP`. Any change to an existing
-SHA256 line means a downloaded file differs from what was pinned: stop and
-send the diff. The Chromium tarball's line must stay
-`d9e8b637dbdd3a1cccb4966e81a66e3f3c4c29f5ce9732a70f5a4f949cd03923`
-(Google's published hash for `chromium-156.0.8078.79-lite.tar.xz`).
+and SIZE) and `TIMESTAMP`. A mismatch on any other file, or any other
+changed line, means a downloaded file differs from what was pinned: stop
+and send the output. The Chromium tarball's line must stay
+`660ab903396da3b8fbcbf3a19cc14843ba50925aeb4a2ec9d7d0885cfa94d6a6`
+(Google's published hash for `chromium-158.0.8127.107-lite.tar.xz`).
 
 ## Build
 
@@ -404,9 +451,33 @@ has not been measured.
 
 ## What to expect from the first builds
 
-- **BSD patches against a newer point release.** The imported set is for
-  Chromium 156.0.8078.47; Beryllium builds 156.0.8078.79. A few patches may
-  need fuzz or a refresh.
+- **The first build of 0.22.7.23 (Chromium 158).** Nothing of it has
+  been compiled. Every patch was applied to the real 158.0.8127.107
+  source outside a build: FreeBSD's 1,680 (two refreshed), Helium's 429
+  and Beryllium's 31, with no failure. Where the build is most likely to
+  stop, in the order the phases run:
+  - *fetch or checksum*: the Helium archive's checksum (step 9), or a
+    crate that crates.io no longer serves;
+  - *patch*: a patch that GNU patch on FreeBSD treats differently from
+    GNU patch on Linux, where the patches were applied. The log names
+    the patch and the file;
+  - *configure*: the Rust tool the port now builds before GN
+    (`cc_bindings_from_rs`, 94 crates, taken over from `www/chromium`
+    158). If the cargo step fails, the lines before the first `error` say
+    whether it is a crate or the Rust version. Then GN itself: an
+    argument Chromium 158 no longer knows is named in GN's message;
+  - *build*: a compile error in a file Helium's or Beryllium's patches
+    change. Helium's Linux patches now take effect on FreeBSD, so its
+    code is built here in places where it was not before;
+  - *stage*: a file the packing list names that the build no longer
+    makes, or the reverse. `check-plist` names them.
+
+  Whatever stops it, send the log from the first `Error`, `FAILED` or
+  `***` line back to the start of that phase.
+- **BSD patches against a newer point release.** The imported set is
+  FreeBSD's for Chromium 158.0.8127.36; Beryllium builds 158.0.8127.107.
+  All of it was applied to the .107 source and two patches were
+  refreshed for it.
 - **Helium patches against the `-lite` tarball.** Helium's patches and lists
   are made against Helium's own tarball. A patch that touches a file the
   `-lite` tarball lacks fails in `post-patch`; `tools/prune-existing` already
@@ -429,7 +500,7 @@ that commit must contain the port the package was built from; commits that
 change only documentation since the build are fine.
 
 ```sh
-freebsd/tools/publish-release v0.20.3.N /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
+freebsd/tools/publish-release v0.22.7.N /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
 ```
 
 The release is signed with the key in `~/.ssh/beryllium-release` (it asks

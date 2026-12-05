@@ -122,7 +122,10 @@ Stage: 4 (Beryllium series). beryllium-capsicum-renderer.patch depends on
   receive path asks a socket's names only when it holds the rights to ask
   (cap_rights_get), and takes a socket its sender cut as unnamed and
   unconnected, which the sender checked with the rights it had.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. The
   0.20.3.15 state compiled and ran (10 November 2026: the 242 refusals
   gone, the return addresses named both socket-pair callers).
@@ -137,7 +140,7 @@ security-review: required (descriptor rights in confined processes)
 
 --- a/base/BUILD.gn
 +++ b/base/BUILD.gn
-@@ -2292,6 +2292,8 @@
+@@ -2298,6 +2298,8 @@
      ]
    } else if (is_freebsd) {
      sources += [
@@ -158,7 +161,7 @@ security-review: required (descriptor rights in confined processes)
  #include "base/threading/thread_checker.h"
  #include "base/time/time.h"
  #include "base/trace_event/heap_profiler.h"
-@@ -144,6 +147,17 @@
+@@ -140,6 +143,17 @@
  
    wake_event_.reset(eventfd(0, EFD_NONBLOCK));
    PCHECK(wake_event_.is_valid());
@@ -176,7 +179,7 @@ security-review: required (descriptor rights in confined processes)
  
    epoll_event wake{.events = EPOLLIN, .data = {.ptr = &wake_event_}};
    int rv = epoll_ctl(epoll_.get(), EPOLL_CTL_ADD, wake_event_.get(), &wake);
---- a/base/posix/capsicum_rights.cc
+--- /dev/null
 +++ b/base/posix/capsicum_rights.cc
 @@ -0,0 +1,501 @@
 +// Copyright 2026 Beryllium Browser contributors
@@ -680,7 +683,7 @@ security-review: required (descriptor rights in confined processes)
 +}
 +
 +}  // namespace base::freebsd
---- a/base/posix/capsicum_rights.h
+--- /dev/null
 +++ b/base/posix/capsicum_rights.h
 @@ -0,0 +1,120 @@
 +// Copyright 2026 Beryllium Browser contributors

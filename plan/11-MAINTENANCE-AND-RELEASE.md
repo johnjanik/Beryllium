@@ -228,3 +228,143 @@ follow from that, and the choice is the owner's:
 
 The 72-hour target of section 1 assumes the second. It has not been met
 for 0.21.1 (4 November), 0.21.2 (10 November) or 0.21.3.
+
+## 9. The update to Helium 0.22.7 and Chromium 158 (5 December 2026)
+
+The first real update. Section 8 rehearsed one and changed nothing; this
+one moved the pin. It was made late, and for a reason the cadence above
+was meant to prevent, so the lateness is recorded first.
+
+**How late, and why.** 0.20.3.21 was released on 16 November 2026 on
+Chromium 156.0.8078.79 (29 October). By then Chrome had fixed
+CVE-2026-125350, a use-after-free in XML that Google says is exploited
+(157.0.8103.50, 9 November; CISA listed it on 10 November), and Helium
+had the fix in 0.21.2 on 10 November. Beryllium's builds 0.20.3.17 to
+0.20.3.22 were made between 10 and 16 November, all on 156.0.8078.79,
+and all for the sandbox work. Nothing in the process compared the pin
+with Chrome's releases: the owner noticed on 5 December, 26 days after
+the fix was public and six Chrome stable security releases behind
+(SECURITY.md has the list and the counts). The 72-hour target of
+section 1 was missed for each of the six Helium tags that brought a new
+Chromium version: 0.21.1, 0.21.2, 0.21.3, 0.22.0, 0.22.4 and 0.22.6.
+
+What changes:
+
+- A release that lacks the fix for an exploited bug is said to do so in
+  the README and in SECURITY.md from the day it is known. Done for
+  0.20.3.21 on 5 December.
+- Proposed, not built: a scheduled check that reads Chrome's release
+  feed and CISA's catalogue, compares them with `helium/chromium_version.txt`,
+  and opens an issue when the pin is behind a release that fixes an
+  exploited bug or more than one stable security release behind. It
+  needs the owner's decision on where it runs.
+- The choice left open at the end of section 8 (follow FreeBSD's port,
+  or follow Helium from OpenBSD's set) was not made, and that cost three
+  weeks: FreeBSD's port reached 158 on its own in that time, and this
+  update uses its set.
+
+**What the release is.** Helium 0.20.3 to 0.22.7 (tag of 4 December,
+commit `9182fe6c`), Chromium 156.0.8078.79 to 158.0.8127.107: two
+majors. Helium's series went from 346 to 429 patches, because its Linux,
+macOS and Windows patches are now part of the one series. Its own
+source files are no longer made by patches: 305 files lie in a
+`chromium/` directory and its patch script copies them into the tree
+first. `flags.gn` was rewritten.
+
+**The BSD patch set.** FreeBSD's `www/chromium` at ports commit
+`e4a0447f` is 158.0.8127.36_2. Its 1,680 patches were applied to the
+158.0.8127.107 source: 1,678 apply as they are and 2 were refreshed
+(`chrome/browser/ui/actions/chrome_action_id.h`,
+`ui/accessibility/ax_tree.cc`). The port also brought a Rust tool built
+inside the port (crubit's `cc_bindings_from_rs`: a new distfile and 94
+crates), as section 8 expected from OpenBSD's port.
+
+| Step | Result |
+|---|---|
+| FreeBSD's 1,680 patches on Chromium 158.0.8127.107 | 1,678 as they are, 2 refreshed, 0 failed |
+| Of the 223 patches on security paths (RT-10) | 143 unchanged, 61 moved only, 10 changed in content, 9 new: 19 read. Nothing in them weakens a Beryllium patch |
+| Helium 0.22.7's 429 patches on that set | 400 clean, 19 with an offset, 10 with fuzz, 0 failed, with 13 refreshed copies in place of Helium's |
+| The 10 patches that applied with fuzz | each read: the cause is a FreeBSD `IS_BSD` condition in a context line, and each change landed in the right place |
+| Helium's 305 own files against the BSD-patched tree | none collides with a file a BSD patch makes or with the unpacked content blocker |
+| Beryllium's 32 patches | 1 dropped (the toolbar height fix, which Helium now makes itself), 26 moved only, 5 changed in content |
+| Every name Beryllium's added lines use, and every function they call | exist in 158 with the declarations the calls need, apart from the two cases below, which are fixed |
+| The repository's checks | all pass after the changes below; 651 unit tests |
+
+**What was real work.**
+
+1. *A patch that applied and would not have compiled.* Helium rewrote
+   its canvas noise between the two versions.
+   `beryllium-noise-webgl-readpixels.patch` only adds a function, so it
+   applied without complaint, and the function called two functions
+   that no longer exist. Found by rebuilding Helium 0.20.3's noise files
+   from its patches and comparing. The function was rewritten on the new
+   interface, compiled outside the tree against Chromium 158's real
+   headers, and run on 295 cases against the model in
+   `freebsd/privacy/noise-hash`, also under the sanitizers. A clean
+   application says nothing about a patch that only adds code: after an
+   update, every name such a patch uses has to be looked up in the new
+   tree. That check was made by script for all 31 patches.
+2. *A renamed parameter.* Mojo's transport renamed `is_source_trusted`
+   to `is_source_at_least_as_privileged`;
+   `beryllium-sender-cut-on-child-links.patch` follows it.
+3. *Helium's names on FreeBSD.* With Helium's Linux patches in the main
+   series, and GN's `is_linux` true on FreeBSD, a build would have kept
+   its profile in `~/.config/net.imput.helium` and answered to
+   `helium.desktop`. Every existing user would have started with an
+   empty profile. `beryllium-paths-and-branding.patch` puts Beryllium's
+   names back, and `test_branding_names.py` fails on any name of
+   Helium's that the patch does not take out.
+4. *Two more built-in servers.* The push server section 8 foresaw, and
+   a component server as a fallback.
+   `beryllium-services-off-by-default.patch` empties both;
+   `test_no_builtin_servers.py` applies the patch to Helium's files and
+   also fails on any host of Helium's that turns up in a place nobody
+   has reviewed.
+5. *Helium's flags.* Its new `flags.gn` no longer states six of the
+   thirteen privacy keys (their values are GN's defaults) and sets five
+   keys that are the port's to decide. The generator now writes the
+   recorded value of a privacy key Helium does not state, and
+   `freebsd/gn-port-keys.json` lists the five with reasons; a privacy
+   key cannot be put on that list.
+6. *The port.* Helium's files are staged beside the staged patches so
+   that its script finds them; the build stops if they were not copied;
+   the executable is installed from its new name in the build directory
+   (`helium`); the packing list names the logo the build now copies.
+
+**What the tools lacked, and now have.** `helium-linux-conditions` and
+`helium-bsd-crashpad-calls` read patches only. With Helium's crash
+dialog and settings code in whole files, the Crashpad guard saw 2 of 11
+calls and would have passed anything. Both now read `helium/chromium/`
+too. Still lacking, as section 8 said: `import-bsd-patches` keys its
+review record by a file's hash and lists all 223 security-path patches
+as unreviewed where 19 changed; it should compare hunks.
+
+**What was not done here and only the build can show.** No part of
+Chromium was compiled in a Chromium build. Not known until Poudriere
+runs: whether the ports framework's cargo step builds the Rust tool;
+whether the Helium archive's checksum in `distinfo`, which was computed
+from the tagged commit and not fetched, is what the fetch gives; whether
+the 31 patches and Helium's 429 compile together on FreeBSD; what the
+test suite and the noise battery say. The sandbox suite, the lockdown
+runs and the noise battery have to be run again on the first build
+before a release.
+
+**If the build of 158 stalls.** Two fallbacks, neither prepared:
+
+- *Helium 0.22.6* (2 December) is on the same Chromium and has the old
+  layout, without the `chromium/` directory: the smaller step if the
+  new layout is what fails.
+- *Chromium 156's own branch.* Google's Extended Stable branch for 156
+  has the fix for the exploited bug from 156.0.8078.96 and is at
+  156.0.8078.129 since 1 December (314 fixes since .79). Helium 0.20.3
+  and the patch set of 0.20.3.21 would be kept and only the Chromium
+  source changed. Two things stand in the way: the `-lite` source
+  archive the port fetches is not published for those versions (the
+  full archive is, at `chromium-linux-tarballs` on GitHub), and nobody
+  has applied the patch sets to .129. It also lacks 20 of the 40 fixes
+  rated Critical that Chrome 157 and 158 received.
+
+**Against the rehearsal.** Section 8's figures held for what the tools
+do: the BSD set, Helium's series and the refreshes took minutes of
+machine time. The work was in the six items above, none of which a
+tool reported: each was found by reading.
