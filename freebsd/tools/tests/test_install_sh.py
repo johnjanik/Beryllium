@@ -132,7 +132,26 @@ STUBS = {
             %n-%v) echo "beryllium-${STUB_PKGVER:-0.20.3.1}" ;;
             %n) echo beryllium ;;
             %v) echo "${STUB_PKGVER:-0.20.3.1}" ;;
+            %B) for l in $STUB_LIBS; do echo "$l"; done ;;   # libraries it needs
+            %b) if [ -f "$3.provides" ]; then cat "$3.provides"; fi ;;   # and provides
             esac ;;
+        shlib)   # -qP LIB: the installed packages that provide LIB
+            [ -z "${STUB_NO_SHLIB:-}" ] || { echo "pkg: unknown command: shlib" >&2; exit 1; }
+            for l in ${STUB_PROVIDED:-} $(cat "$STUB_NOW_PROVIDED" 2>/dev/null); do
+                if [ "$l" = "$3" ]; then echo "provider-1.0"; fi
+            done ;;
+        install | add)
+            # Only in a test that runs the installer for real. What a package
+            # brings is then provided: from the repository STUB_REPO_PROVIDES,
+            # from a package file the libraries in <file>.provides.
+            [ -n "${STUB_REAL:-}" ] || { echo "pkg $* must not run" >&2; exit 99; }
+            echo "pkg $*" >>"$STUB_LOG"
+            if [ "$1" = install ]; then
+                for l in ${STUB_REPO_PROVIDES:-}; do echo "$l" >>"$STUB_NOW_PROVIDED"; done
+            else
+                for f in "$@"; do :; done
+                if [ -f "$f.provides" ]; then cat "$f.provides" >>"$STUB_NOW_PROVIDED"; fi
+            fi ;;
         version)   # -t A B: how A stands to B
             if [ "$3" = "$4" ]; then echo "="
             elif [ "$(printf '%s\\n%s\\n' "$3" "$4" | sort -V | head -1)" = "$3" ]; then echo "<"
@@ -185,6 +204,7 @@ class Harness(unittest.TestCase):
             "HOME": os.path.join(self.tmp, "home"),
             "TMPDIR": self.tmp,
             "STUB_LOG": self.log,
+            "STUB_NOW_PROVIDED": os.path.join(self.tmp, "now-provided"),
             "STUB_RELEASE": self.release,
             "STUB_INSTALLED": "nss",
             "STUB_DEPS": "nss gtk3 noto-basic noto-sans-sc noto-emoji",
@@ -322,6 +342,101 @@ class InstallPackageTests(Harness):
         r = self.run_sh(self.installer, "--help")
         self.assertEqual(r.returncode, 0)
         self.assertIn("sh install.sh --build", r.stdout)
+
+
+ALL_DEPS = "nss gtk3 noto-basic noto-sans-sc noto-emoji"
+
+
+@unittest.skipUnless(HAVE_SSH_KEYGEN, "needs ssh-keygen")
+class OutdatedDependencyTests(Harness):
+    """A dependency that is installed in an older version than the one the
+    package was built with. pkg add leaves it as it is, and from pkg 2.7
+    refuses the package ("Missing shlib libsndio.so.9.0 required by
+    beryllium", the first install of 0.22.7.23, 7 December 2026). The
+    installer updates the dependencies first, and says what is wrong when
+    the repository cannot."""
+
+    def pkg_commands(self):
+        return [u for u in self.fetched_lines() if u.startswith("pkg ")]
+
+    def fetched_lines(self):
+        with open(self.log) as f:
+            return f.read().splitlines()
+
+    def for_real(self, **env):
+        """The installer without --dry-run, as root, with a pkg stand-in
+        that records what it was asked to install."""
+        self.publish()
+        return self.run_sh(self.installer, "--yes", STUB_UID="0", STUB_REAL="1", STUB_SHM="1",
+                           STUB_INSTALLED=ALL_DEPS, **env)
+
+    def test_nothing_is_updated_when_every_library_is_provided(self):
+        self.publish()
+        r = self.run_sh(self.installer, "--dry-run", "--yes", STUB_INSTALLED=ALL_DEPS,
+                        STUB_LIBS="libnss3.so libgtk-3.so.0",
+                        STUB_PROVIDED="libgtk-3.so.0 libnss3.so")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("All dependencies are installed.", r.stdout)
+        self.assertNotIn("pkg install", r.stdout)
+        self.assertNotIn("newer versions", r.stdout)
+        self.assertRegex(r.stdout, r"\+ doas pkg add \S+\.pkg\n")
+
+    def test_the_dependencies_are_updated_before_the_package(self):
+        self.publish()
+        r = self.run_sh(self.installer, "--dry-run", "--yes", STUB_INSTALLED=ALL_DEPS,
+                        STUB_LIBS="libnss3.so libsndio.so.9.0", STUB_PROVIDED="libnss3.so")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = r.stdout
+        self.assertIn("built with newer versions of some libraries", out)
+        self.assertIn("\n  libsndio.so.9.0\n", out)
+        self.assertNotIn("\n  libnss3.so\n", out)
+        update = f"+ doas pkg install -y {ALL_DEPS}\n"
+        self.assertIn(update, out)
+        self.assertLess(out.index(update), out.index("+ doas pkg add "))
+
+    def test_for_real_the_package_follows_the_update(self):
+        r = self.for_real(STUB_LIBS="libsndio.so.9.0", STUB_REPO_PROVIDES="libsndio.so.9.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        did = self.pkg_commands()
+        self.assertEqual(did[0], f"pkg install -y {ALL_DEPS}")
+        self.assertRegex(did[1], r"^pkg add \S+/beryllium-FreeBSD-16-amd64\.pkg$")
+        self.assertEqual(len(did), 2, did)
+
+    def test_a_repository_without_the_library_is_said_and_nothing_is_installed(self):
+        r = self.for_real(STUB_LIBS="libnss3.so libsndio.so.9.0", STUB_PROVIDED="libnss3.so")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("Beryllium was not installed", r.stderr)
+        self.assertIn("\n  libsndio.so.9.0\n", r.stderr)
+        self.assertNotIn("libnss3.so", r.stderr)
+        self.assertIn("quarterly", r.stderr)
+        self.assertIn("sh install.sh --build", r.stderr)
+        self.assertEqual(self.pkg_commands(), [f"pkg install -y {ALL_DEPS}"])
+
+    def test_a_library_of_the_base_system_does_not_count(self):
+        base = next(n for d in ("/usr/lib", "/lib") for n in sorted(os.listdir(d))
+                    if os.path.isfile(os.path.join(d, n)))
+        self.publish()
+        r = self.run_sh(self.installer, "--dry-run", "--yes", STUB_INSTALLED=ALL_DEPS,
+                        STUB_LIBS=base)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("pkg install", r.stdout)
+
+    def test_a_pkg_that_cannot_be_asked_changes_nothing(self):
+        # An older pkg, or one that fails: its own pkg add is the judge.
+        self.publish()
+        r = self.run_sh(self.installer, "--dry-run", "--yes", STUB_INSTALLED=ALL_DEPS,
+                        STUB_LIBS="libsndio.so.9.0", STUB_NO_SHLIB="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("pkg install", r.stdout)
+        self.assertRegex(r.stdout, r"\+ doas pkg add \S+\.pkg\n")
+
+    def test_a_dry_run_does_not_guess_what_missing_dependencies_will_bring(self):
+        self.publish()
+        r = self.run_sh(self.installer, "--dry-run", "--yes", STUB_LIBS="libsndio.so.9.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("+ doas pkg install -y gtk3 noto-basic noto-sans-sc noto-emoji\n", r.stdout)
+        self.assertNotIn("newer versions", r.stdout)
+        self.assertEqual(r.stdout.count("pkg install"), 1)
 
 
 @unittest.skipUnless(HAVE_SSH_KEYGEN, "needs ssh-keygen")
@@ -811,11 +926,13 @@ class InstallBuildTests(Harness):
         r = self.run_sh(INSTALL, "--build", "--dry-run", "--yes")
         self.assertNotIn("compiler cache", r.stderr)
 
-    def real_build(self, *args):
+    def real_build(self, *args, whole_pkg=False, **env):
         """install.sh --build for real (no --dry-run), as root, against
         stand-ins that record what Poudriere and pkg were asked to do. The
         poudriere stand-in puts the package where Poudriere would:
-        data/packages/<jail>-<tree>[-<set>]/All."""
+        data/packages/<jail>-<tree>[-<set>]/All. whole_pkg: keep the pkg
+        stand-in every test has (it knows libraries) in place of the
+        small one here."""
         base = os.path.join(self.tmp, "pd")
         src = os.path.join(self.tmp, "src")
         os.makedirs(os.path.join(src, ".git"), exist_ok=True)
@@ -855,6 +972,8 @@ class InstallBuildTests(Harness):
                     mkdir -p "$d" && : >"$d/beryllium-0.20.3.1.pkg" ;;
                 esac""",
         }
+        if whole_pkg:
+            del stubs["pkg"]
         for name, body in stubs.items():
             path = os.path.join(self.bin, name)
             with open(path, "w") as f:
@@ -868,7 +987,7 @@ class InstallBuildTests(Harness):
                         "NOHANG_TIME=28800\n")
         open(self.log, "w").close()
         r = self.run_sh(INSTALL, "--build", "--yes", "--dir", src, *args,
-                        STUB_BASEFS=base, STUB_SHM="1")
+                        STUB_BASEFS=base, STUB_SHM="1", **env)
         with open(self.log) as f:
             return r, f.read().splitlines(), base
 
@@ -913,6 +1032,61 @@ class InstallBuildTests(Harness):
             "poudriere bulk -j 160amd64 -p default -O beryllium -b latest www/beryllium",
             f"pkg add {clean}"])
         self.assertNotIn("compiler cache", r.stdout)
+
+    def poudriere_copy(self, base, name, provides):
+        """A dependency package in Poudriere's directory, beside where the
+        build puts Beryllium's, and the libraries it provides."""
+        d = os.path.join(base, "data", "packages", "160amd64-default", "All")
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, name)
+        open(path, "w").close()
+        with open(path + ".provides", "w") as f:
+            f.write("".join(l + "\n" for l in provides))
+        return path
+
+    def test_after_a_build_the_copy_poudriere_built_is_installed(self):
+        # The repository has no newer sndio yet; Poudriere built one.
+        base = os.path.join(self.tmp, "pd")
+        self.poudriere_copy(base, "nss-3.200.pkg", ["libnss3.so"])
+        sndio = self.poudriere_copy(base, "sndio-1.11.0.pkg", ["libsndio.so.9.0"])
+        r, did, _ = self.real_build(whole_pkg=True, STUB_REAL="1",
+                                    STUB_INSTALLED="poudriere nss sndio", STUB_DEPS="nss sndio",
+                                    STUB_LIBS="libnss3.so libsndio.so.9.0",
+                                    STUB_PROVIDED="libnss3.so")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        beryllium = os.path.join(os.path.dirname(sndio), "beryllium-0.20.3.1.pkg")
+        self.assertEqual(did, [
+            "poudriere bulk -j 160amd64 -p default -O beryllium -b latest www/beryllium",
+            f"pkg add -f {sndio}",
+            f"pkg add {beryllium}"])
+        self.assertIn("no installed package provides them:\n  libsndio.so.9.0\n", r.stdout)
+        self.assertIn(f"These provide them:\n  {sndio}\n", r.stdout)
+        self.assertNotIn("libnss3.so", r.stdout)
+
+    def test_what_poudriere_did_not_build_comes_from_the_repository(self):
+        base = os.path.join(self.tmp, "pd")
+        sndio = self.poudriere_copy(base, "sndio-1.11.0.pkg", ["libsndio.so.9.0"])
+        r, did, _ = self.real_build(whole_pkg=True, STUB_REAL="1",
+                                    STUB_INSTALLED="poudriere nss sndio", STUB_DEPS="nss sndio",
+                                    STUB_LIBS="libnss3.so.2 libsndio.so.9.0",
+                                    STUB_REPO_PROVIDES="libnss3.so.2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        beryllium = os.path.join(os.path.dirname(sndio), "beryllium-0.20.3.1.pkg")
+        self.assertEqual(did[1:], [f"pkg add -f {sndio}", "pkg install -y nss sndio",
+                                   f"pkg add {beryllium}"])
+
+    def test_after_a_build_a_copy_that_does_not_provide_it_is_left_alone(self):
+        base = os.path.join(self.tmp, "pd")
+        self.poudriere_copy(base, "nss-3.200.pkg", ["libnss3.so"])
+        self.poudriere_copy(base, "sndio-1.10.0.pkg", ["libsndio.so.7.3"])
+        r, did, _ = self.real_build(whole_pkg=True, STUB_REAL="1",
+                                    STUB_INSTALLED="poudriere nss sndio", STUB_DEPS="nss sndio",
+                                    STUB_LIBS="libnss3.so libsndio.so.9.0",
+                                    STUB_PROVIDED="libnss3.so")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("Beryllium was not installed", r.stderr)
+        self.assertIn("\n  libsndio.so.9.0\n", r.stderr)
+        self.assertEqual([c for c in did if c.startswith("pkg ")], ["pkg install -y nss sndio"])
 
     def test_help_names_ccache(self):
         r = self.run_sh(INSTALL, "--help")

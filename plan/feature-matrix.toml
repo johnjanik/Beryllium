@@ -2174,6 +2174,7 @@ where = ["install.sh"]
 tests = ["freebsd/tools/tests/test_install_sh.py"]
 evidence = "CI with stand-ins; owner's dry run against the v0.20.3.1-1 release, 4 Nov 2026"
 source = ["plan/12-WORK-PLAN-AND-RED-TEAM.md §11"]
+notes = "7 Dec 2026: the first install of 0.22.7.23 failed on the build machine (pkg: Missing shlib libsndio.so.9.0 required by beryllium). An installed dependency was older than the one the package was built with; pkg add does not update a dependency that is present, and pkg 2.7 and later refuse the package. The installer now updates such dependencies before it installs: from the packages Poudriere left beside the package after a build, otherwise from the machine's repository, and it names the libraries when neither has them (plan/11 section 11). That step is tested against a stand-in for pkg only; it has not run on FreeBSD."
 
 [[feature]]
 id = "B-PKG-05"

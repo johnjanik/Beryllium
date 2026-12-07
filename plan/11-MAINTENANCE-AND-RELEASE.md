@@ -433,3 +433,57 @@ canvas noise function, the renamed Mojo parameter, the Linux
 conditions) are still found only by reading, and the page says so in
 its step 8. And there is still no route for a FreeBSD port that is a
 major version behind: `import-bsd-patches` cannot read OpenBSD's port.
+
+## 11. The first build of 0.22.7.23 installs only after sndio is updated (7 December 2026)
+
+The owner's first build of the update compiled and packaged. The
+install on the build machine stopped:
+
+```text
+pkg: Missing shlib libsndio.so.9.0 required by beryllium
+```
+
+What happened:
+
+- FreeBSD's ports moved `audio/sndio` from 1.10.0 to 1.11.0 about 3
+  December 2026, its first change since August 2024. The new version's
+  library is `libsndio.so.9.0`. The package was built with it. The
+  machine had the older sndio installed.
+- `pkg add` installs the dependencies of a package file that are
+  absent. One that is present is left as it is, whatever its version.
+- pkg 2.7 and later then check that every library the package needs is
+  provided by the base system or an installed package, and refuse the
+  package if one is not. pkg 2.3 to 2.6 had no such check: the package
+  would have installed and the browser would not have started.
+
+So the package is sound, and every earlier install had worked because
+no dependency had changed its library version between the machine's
+last package update and a build. The update procedure pulls the ports
+tree, which makes that gap likely.
+
+What changed:
+
+- `install.sh` looks, before it installs, for libraries the package
+  needs that nothing installed provides. After a build it installs the
+  dependency packages Poudriere left beside the package that provide
+  them. Otherwise, and for a release, it updates Beryllium's
+  dependencies from the machine's package repository. If a library is
+  still missing it says which, and why, and installs nothing.
+- The build guide's step 11 and UPDATING.md's step 13 say what the
+  message means and what to do.
+- UPDATING.md's step 13 has a new check before publishing: that
+  FreeBSD's package servers offer every library the package needs. A
+  release built days after a library change in the ports tree could
+  otherwise be installed by nobody but its builder.
+
+How far this is tried: the installer's new step runs in CI against a
+stand-in for pkg (10 tests). No pkg command of it has run on FreeBSD.
+The first note written for the owner had pkg's two query letters the
+wrong way round (`%B` is what a package needs, `%b` what it provides);
+that was found by reading pkg's manual page and source before anything
+was committed, and it is the reason every pkg command here was then
+checked against them.
+
+Not done: a check in `publish-release` that refuses a package whose
+libraries the servers do not offer. It would turn step 13's new check
+into a rule, and it wants a run on FreeBSD first.

@@ -658,8 +658,13 @@ new revision number until one has been installed or published.
 
 ### Step 13: test, then release
 
-Install the package (build guide, step 11), then, as your normal user
-in your desktop session:
+Install the package (build guide, step 11). After an update of the
+ports tree the build may have used a newer version of a dependency than
+your machine has, and `pkg` then answers `Missing shlib NAME required by
+beryllium`. Step 11 of the guide says what to do; the first install of
+0.22.7.23 needed it for sndio.
+
+Then, as your normal user in your desktop session:
 
 ```sh
 freebsd/tests/browser/run
@@ -683,13 +688,34 @@ When the suite passes:
 2. Bring `plan/feature-matrix.toml` up to date with what was measured
    on this build and run `freebsd/tools/feature-matrix`.
 3. Commit, push, merge.
-4. Publish, from `main`, with the package of a clean build:
+4. Check that other people can install it. The package needs the
+   versions of its libraries that the build used, and users get those
+   from FreeBSD's package servers, which follow the ports tree by some
+   days. List what the servers offer, then what the package needs and
+   they do not have:
+
+   ```sh
+   doas pkg update
+   ```
+
+   ```sh
+   pkg rquery -U -a '%b' | sort -u > ~/beryllium-work/repo-libs
+   ```
+
+   ```sh
+   for l in $(pkg query -F /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg '%B'); do [ -e /lib/$l ] || [ -e /usr/lib/$l ] || grep -qxF "$l" ~/beryllium-work/repo-libs || echo "$l"; done
+   ```
+
+   Check: the last command prints nothing. A library it prints is one
+   the servers do not offer yet. Nobody but you could install the
+   release, so wait a day and run the three commands again.
+5. Publish, from `main`, with the package of a clean build:
 
    ```sh
    freebsd/tools/publish-release v0.22.7.23 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
    ```
 
-5. Write into the release notes and into `plan/11` how many days passed
+6. Write into the release notes and into `plan/11` how many days passed
    between Chrome's release and this package. That number is the
    project's measure of how well this procedure is working.
 
@@ -763,6 +789,7 @@ Both parts are removed in step 13.
 | `sync-port` keeps listing a refresh | A refresh you wrote names the wrong `Original sha256:` | `sha256 helium/patches/THE/PATCH` and correct the line |
 | `makesum` fails to fetch a crate or an archive | The `Makefile` names something the new versions no longer have | Step 4: compare with FreeBSD's `Makefile` and `Makefile.crates` |
 | A check in step 9 fails and its message makes no sense | The tool itself may not understand something new in Helium's layout (this happened once: Helium 0.22.7 moved its own files out of patches) | Read the tool's first comment block in `freebsd/tools/`. Each says what it reads |
+| `pkg add` says `Missing shlib NAME required by beryllium` | A dependency is installed in an older version than the build used. `pkg add` does not update a dependency that is present | Build guide, step 11: install the copy of that dependency that lies beside the package |
 | You want to give up on this update for now | Nothing outside your branch has changed | `git checkout main`. The branch can wait |
 
 ## The short list
@@ -788,8 +815,9 @@ For when you have done this before.
 10. Patch matrix, `revision.txt`, documents.
 11. Commit, push, pull request, CI.
 12. Build. Fix and build again.
-13. Test, update the README and `SECURITY.md`, publish, record the
-    days it took.
+13. Install and test, update the README and `SECURITY.md`, check that
+    FreeBSD's servers offer the package's libraries, publish, record
+    the days it took.
 
 ## What was run, and where
 
@@ -807,8 +835,10 @@ So that you know how much to trust each part of this page.
   runs.
 - **The checks of step 9** run in CI on every push.
 - **Not run by the author:** every command that starts with `doas`,
-  `make`, `fetch` or `poudriere`, the `tar` commands as FreeBSD's `tar`
-  runs them, and the patch tools on FreeBSD itself. The `make` and
+  `make`, `fetch`, `pkg` or `poudriere`, the `tar` commands as FreeBSD's
+  `tar` runs them, and the patch tools on FreeBSD itself. The `pkg`
+  commands of step 13 were written from pkg's manual pages and source
+  (version 2.8.0) after the first install of 0.22.7.23 failed. The `make` and
   `poudriere` commands are those of the build guide. The first update
   you do with this page is its first real test. Where a step did not
   go as written, correct the page in the same pull request.
