@@ -28,7 +28,10 @@ Purpose: on the owner's machine (FreeBSD 16.0-CURRENT, NVIDIA RTX 5090
   same path.
 Stage: 4 (Beryllium series). Depends on the imported BSD patch
   patch-content_renderer_render__thread__impl.cc (stage 2).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench.
 Upstream: the crash affects the FreeBSD www/chromium port too; to be
   reported there with the videodiag table and backtraces.
@@ -39,7 +42,7 @@ security-review: not required (turns a code path off; no new input
 
 --- a/content/renderer/render_thread_impl.cc
 +++ b/content/renderer/render_thread_impl.cc
-@@ -1015,13 +1015,29 @@
+@@ -1022,13 +1022,29 @@
             .status_values[gpu::GPU_FEATURE_TYPE_ACCELERATED_VIDEO_ENCODE] ==
         gpu::kGpuFeatureStatusEnabled);
  

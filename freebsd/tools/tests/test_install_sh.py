@@ -738,6 +738,7 @@ class InstallBuildTests(Harness):
         self.assertNotIn("CCACHE", main)
         self.assertFalse(os.path.exists(d), "a dry run changed the system")
 
+    @unittest.skipUnless(HAVE_SSH_KEYGEN, "needs ssh-keygen")
     def test_ccache_goes_with_build(self):
         self.publish()
         r = self.run_sh(INSTALL, "--ccache", "--dry-run", "--yes")

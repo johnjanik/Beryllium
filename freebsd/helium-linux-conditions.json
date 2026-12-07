@@ -1,36 +1,6 @@
 {
-  "_comment": "Lines Helium's patches add that mention IS_LINUX or OS_LINUX, reviewed for FreeBSD. See freebsd/tools/helium-linux-conditions for the meaning of each decision.",
+  "_comment": "Lines Helium's patches add, and lines of the source files Helium ships whole (patch \"helium/chromium\"), that mention IS_LINUX or OS_LINUX, reviewed for FreeBSD. See freebsd/tools/helium-linux-conditions for the meaning of each decision.",
   "lines": [
-    {
-      "patch": "brave/chrome-importer-files.patch",
-      "file": "chrome/browser/importer/chrome_importer_list.cc",
-      "line": "#if !BUILDFLAG(IS_LINUX)",
-      "decision": "bsd-like-linux"
-    },
-    {
-      "patch": "brave/chrome-importer-files.patch",
-      "file": "chrome/browser/importer/chrome_importer_list.cc",
-      "line": "#if BUILDFLAG(IS_LINUX)",
-      "decision": "bsd-like-linux"
-    },
-    {
-      "patch": "brave/chrome-importer-files.patch",
-      "file": "chrome/common/importer/chrome_importer_utils.h",
-      "line": "#if !BUILDFLAG(IS_LINUX)",
-      "decision": "bsd-like-linux"
-    },
-    {
-      "patch": "brave/chrome-importer-files.patch",
-      "file": "chrome/common/importer/chrome_importer_utils.h",
-      "line": "#if BUILDFLAG(IS_LINUX)",
-      "decision": "bsd-like-linux"
-    },
-    {
-      "patch": "helium/core/custom-keyboard-shortcuts.patch",
-      "file": "chrome/browser/ui/browser_shortcuts/browser_shortcut_serialization.cc",
-      "line": "#elif BUILDFLAG(IS_LINUX)",
-      "decision": "bsd-like-linux"
-    },
     {
       "patch": "helium/ui/layout/zen-mode.patch",
       "file": "chrome/browser/ui/views/frame/layout/browser_view_layout_impl.cc",
@@ -64,6 +34,108 @@
     {
       "patch": "helium/ui/layout/zen-mode.patch",
       "file": "chrome/browser/ui/views/toolbar/toolbar_icon_container_view.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-middle-click-paste-flag.patch",
+      "file": "ui/base/ui_base_features.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-middle-click-paste-flag.patch",
+      "file": "ui/base/ui_base_features.h",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/shell_integration.h",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/shell_integration.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/ui/apps/chrome_app_delegate.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/ui/webui/settings/settings_default_browser_handler.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc",
+      "line": "#if !BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/add-error-for-missing-desktop-file.patch",
+      "file": "chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/disable-tab-strokes.patch",
+      "file": "chrome/browser/ui/views/frame/browser_view.cc",
+      "line": "#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/linux/disable-tab-strokes.patch",
+      "file": "chrome/browser/ui/views/frame/browser_view.cc",
+      "line": "#else   // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/chromium",
+      "file": "chrome/browser/helium_flag_entries.h",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/chromium",
+      "file": "chrome/browser/importer/chrome_importer_list.cc",
+      "line": "#if !BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/chromium",
+      "file": "chrome/browser/importer/chrome_importer_list.cc",
+      "line": "#if BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/chromium",
+      "file": "chrome/browser/ui/browser_shortcuts/browser_shortcut_serialization.cc",
+      "line": "#elif BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/chromium",
+      "file": "chrome/common/importer/chrome_importer_utils.h",
+      "line": "#if !BUILDFLAG(IS_LINUX)",
+      "decision": "bsd-like-linux"
+    },
+    {
+      "patch": "helium/chromium",
+      "file": "chrome/common/importer/chrome_importer_utils.h",
       "line": "#if BUILDFLAG(IS_LINUX)",
       "decision": "bsd-like-linux"
     }

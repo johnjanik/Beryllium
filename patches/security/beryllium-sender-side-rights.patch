@@ -33,7 +33,10 @@ Purpose: Phase 2 increment 5 (plan/14-RENDERER-SANDBOX.md; feature matrix
     at creation by beryllium-anonymous-shared-memory.patch).
 Stage: 4 (Beryllium series). Depends on beryllium-descriptor-rights.patch
   (the feature, the peer registry, LimitSentDescriptor, kWritableFile).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. Not yet
   compiled (build 0.20.3.13).
 Test: freebsd/tests/browser/tests/test_50_sandbox.py test_lockdown_log: the
@@ -119,9 +122,9 @@ security-review: required (IPC boundary, descriptor rights)
 +#endif
 +
  #if BUILDFLAG(IS_WIN)
- #include "base/win/win_util.h"
- #include "mojo/public/cpp/platform/platform_handle_security_util_win.h"
-@@ -407,6 +411,24 @@
+ #include <windows.h>
+ 
+@@ -422,6 +426,24 @@
      platform_handles.push_back(transmissible_handle->TakeHandle());
    }
  

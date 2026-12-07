@@ -41,7 +41,10 @@ Purpose: the renderer lockdown (beryllium-capsicum-renderer.patch) sweeps
 Stage: 4 (Beryllium series). Applies after the FreeBSD port's
   patch-content_app_content__main__runner__impl.cc (stage 2), which
   changes other hunks of the same file.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. Compiled
   and released in 0.20.3.17 (10 November 2026): the owner's run of the
   sandbox tests with the lockdown on had threads=1 in four renderers, and
@@ -54,7 +57,7 @@ security-review: required (sandbox setup, process confinement)
 
 --- a/content/app/content_main_runner_impl.cc
 +++ b/content/app/content_main_runner_impl.cc
-@@ -1218,6 +1218,23 @@
+@@ -1216,6 +1216,23 @@
            needs_startup_tracing_after_sandbox_init = true;
            tracing::EnableEarlyTrackRegistration();
          }

@@ -1,29 +1,50 @@
 Beryllium: own profile directory, branding and FreeBSD system paths
 
-Purpose: without this patch a Beryllium build would use ~/.config/chromium
-  and share a profile with the stock FreeBSD Chromium package, read
-  Chromium's system policy, extension and native-messaging directories, and
-  carry Helium's company and product names in BRANDING (owner decision Q1:
-  Beryllium does not present itself as Helium).
-  - Profile: ~/.config/beryllium; override with $BERYLLIUM_CONFIG_HOME
-    (was ~/.config/chromium and $CHROME_CONFIG_HOME).
-  - Desktop file name: beryllium.desktop; override with $BERYLLIUM_DESKTOP.
+Purpose: without this patch a Beryllium build would keep its profile in
+  ~/.config/net.imput.helium, answer to Helium's desktop file and icon
+  names, read Chromium's system policy, extension and native-messaging
+  directories, and carry Helium's company and product names in BRANDING
+  (owner decision Q1: Beryllium does not present itself as Helium).
+  Since Helium 0.22.7 the names come from Helium's Linux patches, which
+  are now part of its main series (helium/linux/change-chromium-branding
+  and rename-chrome-binary) and take effect on FreeBSD because GN's
+  is_linux is true there. Before that Chromium's own names stood in
+  these places. The profile directory is the one that matters most: a
+  build without this patch would not find an existing user's profile.
+  - Profile: ~/.config/beryllium, as in every release so far; override
+    with $BERYLLIUM_CONFIG_HOME (Helium: ~/.config/net.imput.helium and
+    $HELIUM_CONFIG_HOME).
+  - Desktop file name: beryllium.desktop; override with $BERYLLIUM_DESKTOP
+    (Helium: helium.desktop and $HELIUM_DESKTOP).
+  - Icon name for shortcuts the browser writes: beryllium, the name the
+    port installs its icons under (Helium: helium).
+  - Name shown by PulseAudio's mixers: Beryllium (Helium: Helium), and the
+    process name on the memory page: beryllium.
   - BSD system paths (from the imported FreeBSD patches):
     /usr/local/share/chromium/extensions -> /usr/local/share/beryllium/extensions,
     /usr/local/etc/chromium/native-messaging-hosts -> /usr/local/etc/beryllium/native-messaging-hosts,
     /usr/local/etc/chromium/policies -> /usr/local/etc/beryllium/policies,
     ~/.cache/chromium (created by the FreeBSD sandbox stub) -> ~/.cache/beryllium.
   - BRANDING: Beryllium names; the macOS-only identifiers are neutral.
+  Not changed here: Helium's rename of the build's executable from chrome
+  to helium. The port installs it as beryllium whatever it is called in
+  the build directory.
 Stage: 4 (Beryllium series). Depends on: the imported BSD patches for
   chrome_paths.cc, policy_paths.cc, channel_info_posix.cc and
-  sandbox_freebsd.cc (stage 2), and Helium's change-chromium-branding.patch
-  and scan-chrome-native-messaging-hosts.patch (stage 3).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
-  FreeBSD ports 6ad3e0c8 (www/chromium 156.0.8078.47_1), using
-  freebsd/tools/patch-workbench.
-Test: freebsd/tests/functional (planned): a fresh start creates
-  ~/.config/beryllium and ~/.cache/beryllium and nothing under
-  ~/.config/chromium or ~/.cache/chromium; a policy file in
+  sandbox_freebsd.cc (stage 2), and Helium's change-chromium-branding
+  patches (core and linux) and scan-chrome-native-messaging-hosts.patch
+  (stage 3).
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f (www/chromium 158.0.8127.36_2), on the full
+  source with both applied; not compiled on these yet. The profile,
+  desktop file and system path changes were built and released from
+  0.20.3.1 on, against Chromium's names; the icon, PulseAudio and process
+  names are new with this refresh.
+Test: freebsd/tools/tests/test_branding_names.py checks that this patch names
+  the profile directory beryllium; freebsd/tests/functional (planned): a
+  fresh start creates ~/.config/beryllium and ~/.cache/beryllium and
+  nothing under ~/.config/chromium, ~/.config/net.imput.helium or
+  ~/.cache/chromium; a policy file in
   /usr/local/etc/beryllium/policies/managed is honoured and one in
   /usr/local/etc/chromium/policies is not; chrome://version (shown as
   beryllium://version) names Beryllium.
@@ -53,23 +74,23 @@ security-review: required (changes where policy is read from)
 +MAC_TEAM_ID=
 --- a/chrome/common/channel_info_posix.cc
 +++ b/chrome/common/channel_info_posix.cc
-@@ -144,11 +144,11 @@
+@@ -139,11 +139,11 @@
    // Allow $CHROME_DESKTOP to override the built-in value, so that development
    // versions can set themselves as the default without interfering with
    // non-official, packaged versions using the built-in value.
--  std::optional<std::string> name = env->GetVar("CHROME_DESKTOP");
+-  std::optional<std::string> name = env->GetVar("HELIUM_DESKTOP");
 +  std::optional<std::string> name = env->GetVar("BERYLLIUM_DESKTOP");
    if (name.has_value() && !name.value().empty()) {
      return name.value();
    }
--  return "chromium-browser.desktop";
+-  return "helium.desktop";
 +  return "beryllium.desktop";
  #endif
  }
  #endif  // BUILDFLAG(IS_LINUX)
 --- a/chrome/common/chrome_paths.cc
 +++ b/chrome/common/chrome_paths.cc
-@@ -53,9 +53,9 @@
+@@ -54,9 +54,9 @@
  // /usr/share seems like a good choice, see: http://www.pathname.com/fhs/
  const base::FilePath::CharType kFilepathSinglePrefExtensions[] =
  #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -81,7 +102,7 @@ security-review: required (changes where policy is read from)
  #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
  
  #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-@@ -473,7 +473,7 @@
+@@ -479,7 +479,7 @@
            FILE_PATH_LITERAL("/etc/opt/chrome/native-messaging-hosts"));
  #elif BUILDFLAG(IS_FREEBSD)
        cur = base::FilePath(FILE_PATH_LITERAL(
@@ -105,21 +126,21 @@ security-review: required (changes where policy is read from)
    std::unique_ptr<base::Environment> env(base::Environment::Create());
    base::FilePath config_dir;
    std::optional<std::string> chrome_config_home_str =
--      env->GetVar("CHROME_CONFIG_HOME");
+-      env->GetVar("HELIUM_CONFIG_HOME");
 +      env->GetVar("BERYLLIUM_CONFIG_HOME");
    if (chrome_config_home_str.has_value() &&
        base::IsStringUTF8(chrome_config_home_str.value())) {
      config_dir = base::FilePath::FromUTF8Unsafe(chrome_config_home_str.value());
-@@ -95,7 +95,7 @@
- #elif BUILDFLAG(GOOGLE_CHROME_BRANDING)
-   std::string data_dir_basename = "google-chrome";
- #else
--  std::string data_dir_basename = "chromium";
+@@ -90,7 +90,7 @@
+         GetXDGDirectory(env.get(), kXdgConfigHomeEnvVar, kDotConfigDir);
+   }
+ 
+-  std::string data_dir_basename = "net.imput.helium";
 +  std::string data_dir_basename = "beryllium";
- #endif
    *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());
    return true;
-@@ -105,7 +105,7 @@
+ }
+@@ -99,7 +99,7 @@
    std::unique_ptr<base::Environment> env(base::Environment::Create());
    base::FilePath config_dir;
    std::optional<std::string> chrome_config_home_str =
@@ -150,3 +171,38 @@ security-review: required (changes where policy is read from)
        local_directory = local_directory.AppendASCII(".local").AppendASCII("share").AppendASCII("applications");
  
        if (!base::CreateDirectory(cache_directory)) {
+--- a/chrome/browser/shell_integration_linux.cc
++++ b/chrome/browser/shell_integration_linux.cc
+@@ -595,7 +595,7 @@
+ }
+ 
+ std::string GetIconName() {
+-  return "helium";
++  return "beryllium";
+ }
+ 
+ bool GetExistingShortcutContents(base::Environment* env,
+--- a/media/audio/pulse/pulse_util.cc
++++ b/media/audio/pulse/pulse_util.cc
+@@ -37,8 +37,8 @@
+ constexpr char kBrowserDisplayName[] = "google-chrome";
+ #define PRODUCT_STRING "Google Chrome"
+ #else
+-constexpr char kBrowserDisplayName[] = "helium";
+-#define PRODUCT_STRING "Helium"
++constexpr char kBrowserDisplayName[] = "beryllium";
++#define PRODUCT_STRING "Beryllium"
+ #endif
+ 
+ #if defined(DLOPEN_PULSEAUDIO)
+--- a/chrome/browser/memory_details_linux.cc
++++ b/chrome/browser/memory_details_linux.cc
+@@ -118,7 +118,7 @@
+   ProcessData current_browser =
+       GetProcessDataMemoryInformation(GetAllChildren(process_map, getpid()));
+   current_browser.name = base::ASCIIToUTF16(version_info::GetProductName());
+-  current_browser.process_name = u"helium";
++  current_browser.process_name = u"beryllium";
+ 
+   for (auto i = current_browser.processes.begin();
+        i != current_browser.processes.end(); ++i) {

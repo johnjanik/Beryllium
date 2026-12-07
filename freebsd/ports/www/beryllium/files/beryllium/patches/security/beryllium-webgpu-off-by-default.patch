@@ -16,7 +16,10 @@ Purpose: plan/18 section 7, decided by the owner on 11 November 2026
     produce an adapter at all (plan/18 section 7.3, step 1, not yet run).
 Stage: 4 (Beryllium series). Applies over the BSD patch for this file
   (stage 2).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. First
   built in 0.20.3.21 (released 16 November 2026): the GPU page lists
   webgpu as disabled_off.
@@ -30,7 +33,7 @@ security-review: not required (turns a feature off by default; no new input
 
 --- a/gpu/config/gpu_finch_features.cc
 +++ b/gpu/config/gpu_finch_features.cc
-@@ -289,7 +289,14 @@
+@@ -281,7 +281,14 @@
  
  // Enable WebGPU on gpu service side only. This is used with origin trial and
  // enabled by default on supported platforms.

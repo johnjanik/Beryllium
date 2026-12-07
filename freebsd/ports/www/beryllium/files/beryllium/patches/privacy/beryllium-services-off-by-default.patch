@@ -22,6 +22,18 @@ Purpose: charter decision D3 (owner, 1 November 2026) says Beryllium does
     built in, shows an example address instead of Helium's, and accepts
     http://localhost, 127.0.0.1 and [::1] as well as HTTPS, for a test
     server on the same machine (the C++ check already allowed these).
+  - since Helium 0.22.7, removes the two further addresses Helium builds
+    in. Its push server (wss://push.helium.computer/, the default of the
+    web push feature, which is off unless the HeliumWebPush flag is set):
+    kHeliumDefaultPushServer is now empty, ShouldAccessPushService also
+    requires a push server of the user's, so the push driver does not
+    connect without one, and GetPushServiceURL returns the dummy origin.
+    The choice in Settings that read "Helium push server" reads "None
+    (push notifications stay off)". Its component server
+    (https://components.helium.computer/): GetComponentUpdateURL no
+    longer falls back to it. That fallback was already out of reach here,
+    since services need a server of the user's and component requests
+    then go to that server; the change keeps it so.
   Using Helium's servers stays possible as an explicit choice: turn
   services on in Settings and enter https://services.helium.imput.net as
   the server. When Beryllium hosts its own instance, its origin goes in
@@ -35,20 +47,23 @@ Stage: 4 (Beryllium series). Depends on helium/core/services-prefs.patch
   proxy-extension-downloads, reenable-spellcheck-downloads and
   add-native-bangs patches, which all reach the services through
   ShouldAccessServices and GetServicesBaseURL.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
-  FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench; the new
-  input pattern checked in JavaScript's v-flag mode, as the browser
-  compiles it.
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f, on the full source with both applied; not
+  compiled on these yet. Built and released from 0.20.3.1 on without the
+  push and component server changes, which are new with this refresh.
+  The input pattern was checked in JavaScript's v-flag mode, as the
+  browser compiles it.
 Test: freebsd/tests/browser/tests/test_60_privacy.py ServicesOff: services
   are off in a new profile, and with them switched on and consent given
   but no server set, an idle browser contacts no host. Feature matrix row
-  P-SVC-01.
+  P-SVC-01. freebsd/tools/tests/test_no_builtin_servers.py: no address of
+  Helium's is left as a default in the patched helpers.
 security-review: not required (removes network behaviour; the settings
   input still only reaches the existing origin validation)
 
 --- a/components/helium_services/helium_services_helpers.h
 +++ b/components/helium_services/helium_services_helpers.h
-@@ -12,8 +12,10 @@
+@@ -12,13 +12,17 @@
  
  namespace helium {
  
@@ -61,6 +76,14 @@ security-review: not required (removes network behaviour; the settings
  
  const char kHeliumDummyOrigin[] =
      "https://helium-services-are-disabled.qjz9zk";
+ 
+-const char kHeliumDefaultPushServer[] = "wss://push.helium.computer/";
++// Beryllium: no push server is built in either (Helium: its own, at
++// push.helium.computer). Web push needs a server the user enters.
++const char kHeliumDefaultPushServer[] = "";
+ 
+ bool ShouldAccessServices(const PrefService& prefs);
+ 
 --- a/components/helium_services/helium_services_helpers.cc
 +++ b/components/helium_services/helium_services_helpers.cc
 @@ -70,7 +70,11 @@
@@ -89,9 +112,70 @@ security-review: not required (removes network behaviour; the settings
  }
  
  bool ShouldAccessExtensionService(const PrefService& prefs) {
+@@ -113,9 +120,25 @@
+             prefs.GetBoolean(prefs::kHeliumUBlockAssetsEnabled);
+ }
+ 
++// Beryllium: the push server the user entered, if it is one the browser
++// may use. The same test GetPushServiceURL() made in place.
++static std::optional<GURL> GetValidUserPushServer(const PrefService& prefs) {
++  GURL user_url(prefs.GetString(prefs::kHeliumPushServer));
++  if (user_url.is_valid() &&
++      (user_url.SchemeIs(url::kWssScheme) ||
++       (user_url.SchemeIs(url::kWsScheme) && net::IsLocalhost(user_url)))) {
++    return user_url;
++  }
++  return std::nullopt;
++}
++
+ bool ShouldAccessPushService(const PrefService& prefs) {
++  // Beryllium: push also needs a server, since none is built in. Without
++  // one the push driver does not connect at all.
+   return ShouldAccessServices(prefs) &&
+-         prefs.GetBoolean(prefs::kHeliumWebPushEnabled);
++         prefs.GetBoolean(prefs::kHeliumWebPushEnabled) &&
++         (GURL(kHeliumDefaultPushServer).is_valid() ||
++          GetValidUserPushServer(prefs).has_value());
+ }
+ 
+ GURL GetExtensionUpdateURL(const PrefService& prefs) {
+@@ -186,7 +209,11 @@
+         return user_url->Resolve("/com");
+     }
+ 
+-    return GURL(kComponentServerUrl);
++    // Beryllium: Helium's component server is not a fallback. This line
++    // is not reached while ShouldAccessServices() requires a server of the
++    // user's, which the branch above then answers from; it is here so
++    // that stays true if that test ever changes.
++    return GetDummyURL();
+ }
+ 
+ bool IsHeliumComponentServerURL(const GURL& url) {
+@@ -206,14 +233,14 @@
+     return GetDummyURL();
+   }
+ 
+-  GURL user_url(prefs.GetString(prefs::kHeliumPushServer));
+-  if (user_url.is_valid() &&
+-      (user_url.SchemeIs(url::kWssScheme) ||
+-       (user_url.SchemeIs(url::kWsScheme) && net::IsLocalhost(user_url)))) {
+-    return user_url;
++  if (std::optional<GURL> user_url = GetValidUserPushServer(prefs)) {
++    return *user_url;
+   }
+ 
+-  return GURL(kHeliumDefaultPushServer);
++  // Beryllium: with no push server set and none built in, the address is
++  // the unreachable dummy.
++  GURL built_in(kHeliumDefaultPushServer);
++  return built_in.is_valid() ? built_in : GetDummyURL();
+ }
+ 
+ void ConfigurePrefChangeRegistrarFor(std::string_view pref_name,
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -261,7 +261,8 @@
+@@ -270,7 +270,8 @@
    {
      registry->RegisterIntegerPref(prefs::kHeliumSchemaVersion, 0);
      registry->RegisterBooleanPref(prefs::kHeliumDisableSchemaAlerts, false);
@@ -103,13 +187,13 @@ security-review: not required (removes network behaviour; the settings
      registry->RegisterBooleanPref(prefs::kHeliumSpellcheckEnabled, true);
 --- a/chrome/browser/resources/settings/privacy_page/services_page.html
 +++ b/chrome/browser/resources/settings/privacy_page/services_page.html
-@@ -142,9 +142,9 @@
+@@ -182,9 +182,9 @@
      </div>
      <cr-input
          id="heliumOriginOverride"
 -        placeholder="https://services.helium.imput.net"
 +        placeholder="https://services.example.org"
-         value="[[prefs.helium.services.origin_override.value]]"
+         value="[[originOverridePref_.value]]"
 -        pattern="https://.*"
 +        pattern="https://.*|http://(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?/?"
          on-keydown="onOriginOverrideKeydown_"
@@ -117,7 +201,18 @@ security-review: not required (removes network behaviour; the settings
          type="url"
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1749,7 +1749,7 @@
+@@ -1831,8 +1831,8 @@
+     <message name="IDS_SETTINGS_HELIUM_SERVICES_WEB_PUSH_DESCRIPTION" desc="Description of the toggle for receiving web push notifications">
+       Websites you allow to send notifications can deliver them through a push server, even when they aren't open. Helium only connects to the push server while at least one website is subscribed. Push messages are end-to-end encrypted. When disabled, websites can't subscribe to push notifications.
+     </message>
+-    <message name="IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_HELIUM" desc="Radio button for using the default Helium push server">
+-      Helium push server
++    <message name="IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_HELIUM" desc="Radio button for using no push server: none is built in">
++      None (push notifications stay off)
+     </message>
+     <message name="IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_CUSTOM" desc="Radio button for using a custom push server">
+       Other
+@@ -1847,7 +1847,7 @@
        Use your own instance of Helium services
      </message>
      <message name="IDS_SETTINGS_HELIUM_SERVICES_OVERRIDE_DESCRIPTION" desc="Description of the text input for overriding the Helium services server">

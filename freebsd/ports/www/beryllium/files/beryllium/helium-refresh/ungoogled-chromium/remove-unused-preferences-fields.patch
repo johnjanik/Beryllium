@@ -1,6 +1,6 @@
 Beryllium refresh of helium/patches/ungoogled-chromium/remove-unused-preferences-fields.patch
-Original sha256: 1eea373d9d3b98d90aa9aeb2163c29702594d2e71b20c8a5ece5b41c5a34cef7
-Refreshed: 2026-11-02 against Chromium 156.0.8078.79 with the imported BSD set, by freebsd/tools/patch-conflicts
+Original sha256: 4e306b6b9cbd53c978da1c364c18afa65158f520bf2ad82400df2bb9e2991c7b
+Refreshed: 2026-12-05 against Chromium 158.0.8127.107 with the imported BSD set, by freebsd/tools/patch-conflicts
 Reason: the BSD set changes lines this patch uses as context; the
   refreshed sections are three-way merges and make the same change.
 # Remove unused Safe Browsing and Sign-in fields from Preferences file
@@ -9,23 +9,28 @@ Reason: the BSD set changes lines this patch uses as context; the
 
 --- a/chrome/browser/ash/login/signin/device_id_browsertest.cc
 +++ b/chrome/browser/ash/login/signin/device_id_browsertest.cc
-@@ -33,7 +33,6 @@
- #include "chrome/test/base/in_process_browser_test.h"
- #include "chromeos/dbus/constants/dbus_paths.h"
+@@ -35,7 +35,6 @@
  #include "components/prefs/pref_service.h"
+ #include "components/session_manager/core/session.h"
+ #include "components/session_manager/core/session_manager.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/user_manager/known_user.h"
+ #include "components/user_manager/user.h"
  #include "components/user_manager/user_manager.h"
- #include "content/public/test/browser_test.h"
-@@ -324,15 +323,6 @@ IN_PROC_BROWSER_TEST_F(DeviceIDTest, PRE
+@@ -327,20 +326,6 @@ IN_PROC_BROWSER_TEST_F(DeviceIDTest, PRE
    SignInOnline(FakeGaiaMixin::kFakeUserEmail, FakeGaiaMixin::kFakeUserPassword,
                 kRefreshToken1, FakeGaiaMixin::kFakeUserGaiaId);
  
 -  // Simulate user that has device ID saved only in preferences (pre-M44).
--  PrefService* prefs =
--      ProfileHelper::Get()
--          ->GetProfileByUser(user_manager::UserManager::Get()->GetActiveUser())
--          ->GetPrefs();
+-  const session_manager::Session* active_session =
+-      session_manager::SessionManager::Get()->GetActiveSession();
+-  ASSERT_TRUE(active_session);
+-  user_manager::User* user =
+-      user_manager::UserManager::Get()->FindUserAndModify(
+-          active_session->account_id());
+-  ASSERT_TRUE(user);
+-  PrefService* prefs = user->GetProfilePrefs();
+-  ASSERT_TRUE(prefs);
 -  prefs->SetString(
 -      prefs::kGoogleServicesSigninScopedDeviceId,
 -      GetDeviceId(AccountId::FromUserEmail(FakeGaiaMixin::kFakeUserEmail)));
@@ -33,14 +38,19 @@ Reason: the BSD set changes lines this patch uses as context; the
    // Can't use SetKnownUserDeviceId here, because it forbids changing a device
    // ID.
    user_manager::KnownUser known_user(g_browser_process->local_state());
-@@ -361,13 +351,6 @@ IN_PROC_BROWSER_TEST_F(DeviceIDTest, PRE
+@@ -369,18 +354,6 @@ IN_PROC_BROWSER_TEST_F(DeviceIDTest, PRE
    SignInOnline(FakeGaiaMixin::kFakeUserEmail, FakeGaiaMixin::kFakeUserPassword,
                 kRefreshToken1, FakeGaiaMixin::kFakeUserGaiaId);
  
--  PrefService* prefs =
--      ProfileHelper::Get()
--          ->GetProfileByUser(user_manager::UserManager::Get()->GetActiveUser())
--          ->GetPrefs();
+-  const session_manager::Session* active_session =
+-      session_manager::SessionManager::Get()->GetActiveSession();
+-  ASSERT_TRUE(active_session);
+-  user_manager::User* user =
+-      user_manager::UserManager::Get()->FindUserAndModify(
+-          active_session->account_id());
+-  ASSERT_TRUE(user);
+-  PrefService* prefs = user->GetProfilePrefs();
+-  ASSERT_TRUE(prefs);
 -  EXPECT_TRUE(
 -      prefs->GetString(prefs::kGoogleServicesSigninScopedDeviceId).empty());
 -
@@ -57,7 +67,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/sync/service/sync_service.h"
  #include "components/sync/service/sync_user_settings.h"
  #include "components/tabs/public/tab_interface.h"
-@@ -442,40 +441,5 @@ bool ChromeBrowsingDataLifetimeManager::
+@@ -445,40 +444,5 @@ bool ChromeBrowsingDataLifetimeManager::
      return sync_disabled;
    }
  
@@ -100,7 +110,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -328,7 +328,6 @@
+@@ -338,7 +338,6 @@
  #include "components/safe_browsing/core/browser/url_checker_delegate.h"
  #include "components/safe_browsing/core/common/features.h"
  #include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
@@ -150,7 +160,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "chrome/browser/browser_process.h"
 --- a/chrome/browser/enterprise/BUILD.gn
 +++ b/chrome/browser/enterprise/BUILD.gn
-@@ -800,7 +800,6 @@ source_set("impl") {
+@@ -791,7 +791,6 @@ source_set("impl") {
        "signin/enterprise_signin_prefs.cc",
        "signin/enterprise_signin_service.cc",
        "signin/enterprise_signin_service_factory.cc",
@@ -160,7 +170,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "signin/oidc_authentication_signin_interceptor.cc",
 --- a/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
 +++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
-@@ -60,7 +60,6 @@
+@@ -59,7 +59,6 @@
  #include "components/safe_browsing/content/browser/web_ui/safe_browsing_ui.h"
  #include "components/safe_browsing/core/browser/realtime/url_lookup_service_base.h"
  #include "components/safe_browsing/core/common/features.h"
@@ -170,7 +180,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/web_contents.h"
 --- a/chrome/browser/enterprise/connectors/connectors_service.cc
 +++ b/chrome/browser/enterprise/connectors/connectors_service.cc
-@@ -218,7 +218,7 @@ std::string ConnectorsService::GetManage
+@@ -219,7 +219,7 @@ std::string ConnectorsService::GetManage
  
    std::optional<policy::PolicyScope> scope;
    for (const char* scope_pref :
@@ -179,7 +189,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #if !BUILDFLAG(IS_ANDROID)
          AnalysisConnectorScopePref(AnalysisConnector::FILE_ATTACHED),
  #endif
-@@ -268,7 +268,7 @@ std::string ConnectorsService::GetManage
+@@ -269,7 +269,7 @@ std::string ConnectorsService::GetManage
  }
  
  bool ConnectorsService::IsProfileAffiliated() const {
@@ -261,15 +271,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/browser/enterprise/signin/oidc_authentication_signin_interceptor.cc
 +++ b/chrome/browser/enterprise/signin/oidc_authentication_signin_interceptor.cc
-@@ -49,7 +49,6 @@
- #include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
+@@ -47,7 +47,6 @@
+ #include "components/policy/core/common/cloud/cloud_policy_client_registration_helper.h"
  #include "components/policy/core/common/policy_logger.h"
  #include "components/prefs/pref_service.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/identity_manager/primary_account_mutator.h"
  #include "content/public/browser/storage_partition.h"
  #include "content/public/browser/web_contents.h"
-@@ -447,8 +446,7 @@ void OidcAuthenticationSigninInterceptor
+@@ -435,8 +434,7 @@ void OidcAuthenticationSigninInterceptor
  
    // TODO(b/355270189): The interaction between OIDC profiles and BrowserSignin
    // policy should be finalized, this check only prevents Chrome from crashing.
@@ -300,7 +310,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  void OidcManagedProfileCreationDelegate::OnManagedProfileInitialized(
 --- a/chrome/browser/enterprise/signin/profile_management_disclaimer_service.cc
 +++ b/chrome/browser/enterprise/signin/profile_management_disclaimer_service.cc
-@@ -56,7 +56,6 @@
+@@ -57,7 +57,6 @@
  #include "components/policy/core/common/features.h"
  #include "components/policy/core/common/policy_utils.h"
  #include "components/prefs/pref_service.h"
@@ -308,7 +318,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
-@@ -644,13 +643,7 @@ void ProfileManagementDisclaimerService:
+@@ -646,13 +645,7 @@ void ProfileManagementDisclaimerService:
            base::BindOnce(&ProfileManagementDisclaimerService::
                               OnProfileSeparationPoliciesFetched,
                           weak_ptr_factory_.GetWeakPtr()),
@@ -323,7 +333,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void ProfileManagementDisclaimerService::OnProfileSeparationPoliciesFetched(
-@@ -661,31 +654,7 @@ void ProfileManagementDisclaimerService:
+@@ -663,31 +656,7 @@ void ProfileManagementDisclaimerService:
    }
    CHECK(state_->access_point.has_value());
  
@@ -365,11 +375,12 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  TokenManagedProfileCreationDelegate::TokenManagedProfileCreationDelegate() =
      default;
-@@ -28,7 +27,6 @@ void TokenManagedProfileCreationDelegate
+@@ -28,8 +27,6 @@ void TokenManagedProfileCreationDelegate
  
  void TokenManagedProfileCreationDelegate::CheckManagedProfileStatus(
      Profile* new_profile) {
--  DCHECK(!new_profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed));
+-  CHECK(!new_profile->GetPrefs()->GetBoolean(prefs::kSigninAllowed),
+-        base::NotFatalUntil::M161);
  }
  
  void TokenManagedProfileCreationDelegate::OnManagedProfileInitialized(
@@ -422,7 +433,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
 --- a/chrome/browser/extensions/api/identity/identity_apitest.cc
 +++ b/chrome/browser/extensions/api/identity/identity_apitest.cc
-@@ -71,7 +71,6 @@
+@@ -74,7 +74,6 @@
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/list_accounts_test_utils.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -530,9 +541,9 @@ Reason: the BSD set changes lines this patch uses as context; the
                     blink::kWebRTCIPHandlingDefaultPublicInterfaceOnly);
 --- a/chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router.cc
 +++ b/chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router.cc
-@@ -18,7 +18,6 @@
+@@ -17,7 +17,6 @@
+ #include "chrome/browser/profiles/profile.h"
  #include "chrome/common/extensions/api/safe_browsing_private.h"
- #include "components/enterprise/connectors/core/common.h"
  #include "components/prefs/pref_service.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  #include "components/url_matcher/url_matcher.h"
@@ -540,10 +551,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/browser_context.h"
 --- a/chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router_unittest.cc
 +++ b/chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router_unittest.cc
-@@ -22,7 +22,6 @@
- #include "chrome/test/base/testing_browser_process.h"
- #include "chrome/test/base/testing_profile.h"
- #include "chrome/test/base/testing_profile_manager.h"
+@@ -26,7 +26,6 @@
+ #include "components/enterprise/isolated_mode/isolated_mode_features.h"
+ #include "components/enterprise/isolated_mode/prefs.h"
+ #include "components/prefs/pref_service.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  #include "components/signin/public/identity_manager/identity_test_environment.h"
  #include "content/public/test/browser_task_environment.h"
@@ -561,7 +572,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/skills/public/skills_prefs.h"
  #include "components/spellcheck/browser/pref_names.h"
  #include "components/supervised_user/core/common/pref_names.h"
-@@ -427,8 +425,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -431,8 +429,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kNumber;
  
    // Privacy page
@@ -570,7 +581,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    (*s_allowlist)[::prefs::kDnsOverHttpsMode] = settings_api::PrefType::kString;
    (*s_allowlist)[::prefs::kDnsOverHttpsTemplates] =
        settings_api::PrefType::kString;
-@@ -454,16 +450,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -458,18 +454,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kBoolean;
  
    // Security page
@@ -581,6 +592,8 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  (*s_allowlist)[::prefs::kSafeBrowsingEnhanced] =
 -      settings_api::PrefType::kBoolean;
 -  (*s_allowlist)[::prefs::kSafeBrowsingScoutReportingEnabled] =
+-      settings_api::PrefType::kBoolean;
+-  (*s_allowlist)[::prefs::kSafeBrowsingNoProtectionDisabledPermanently] =
 -      settings_api::PrefType::kBoolean;
 -  (*s_allowlist)[::safe_browsing::kGeneratedSafeBrowsingPref] =
 -      settings_api::PrefType::kNumber;
@@ -601,7 +614,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    ASSERT_TRUE(OpenTestURL(page_url));
 --- a/chrome/browser/extensions/extension_service.cc
 +++ b/chrome/browser/extensions/extension_service.cc
-@@ -69,7 +69,6 @@
+@@ -68,7 +68,6 @@
  #include "chrome/common/url_constants.h"
  #include "components/crx_file/id_util.h"
  #include "components/policy/core/common/policy_pref_names.h"
@@ -619,7 +632,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/browser_thread.h"
  #include "content/public/common/url_constants.h"
  #include "extensions/browser/allowlist_state.h"
-@@ -939,12 +938,6 @@ void InstalledLoader::RecordExtensionsMe
+@@ -942,12 +941,6 @@ void InstalledLoader::RecordExtensionsMe
                                enabled_not_allowlisted_count);
    base::UmaHistogramCounts100("Extensions.NotAllowlistedDisabled2",
                                disabled_not_allowlisted_count);
@@ -666,7 +679,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "ui/display/types/display_constants.h"
 --- a/chrome/browser/net/profile_network_context_service.cc
 +++ b/chrome/browser/net/profile_network_context_service.cc
-@@ -1471,15 +1471,8 @@ void ProfileNetworkContextService::Confi
+@@ -1479,15 +1479,8 @@ void ProfileNetworkContextService::Confi
  
    network_context_params->enable_certificate_reporting = true;
  
@@ -692,7 +705,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/platform_notification_context.h"
  #include "content/public/browser/storage_partition.h"
-@@ -795,25 +794,7 @@ void PlatformNotificationServiceImpl::Lo
+@@ -797,25 +796,7 @@ void PlatformNotificationServiceImpl::Lo
  
  bool PlatformNotificationServiceImpl::
      AreSuspiciousNotificationsAllowlistedByUser(const GURL& origin) {
@@ -808,7 +821,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }  // namespace policy
 --- a/chrome/browser/policy/configuration_policy_handler_list_factory.cc
 +++ b/chrome/browser/policy/configuration_policy_handler_list_factory.cc
-@@ -130,14 +130,11 @@
+@@ -131,14 +131,11 @@
  #include "components/proxy_config/proxy_override_rules_policy_handler.h"
  #include "components/proxy_config/proxy_policy_handler.h"
  #include "components/safe_browsing/buildflags.h"
@@ -823,7 +836,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/skills/internal/enterprise_published_skills_policy_handler.h"
  #include "components/skills/public/skills_prefs.h"
  #include "components/spellcheck/spellcheck_buildflags.h"
-@@ -357,9 +354,6 @@
+@@ -355,9 +352,6 @@
    { key::kForcePermissionPolicyUnloadDefaultEnabled,
      policy_prefs::kForcePermissionPolicyUnloadDefaultEnabled,
      base::Value::Type::BOOLEAN},
@@ -833,7 +846,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    { key::kDomainReliabilityAllowed,
      domain_reliability::prefs::kDomainReliabilityAllowedByPolicy,
      base::Value::Type::BOOLEAN },
-@@ -399,15 +393,6 @@
+@@ -397,15 +391,6 @@
      prefs::kOopPrintDriversAllowedByPolicy,
      base::Value::Type::BOOLEAN },
  #endif
@@ -849,7 +862,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    { key::kSavingBrowserHistoryDisabled,
      prefs::kSavingBrowserHistoryDisabled,
      base::Value::Type::BOOLEAN },
-@@ -595,9 +580,6 @@
+@@ -593,9 +578,6 @@
    { key::kAccessibilityImageLabelsEnabled,
      prefs::kAccessibilityImageLabelsEnabled,
      base::Value::Type::BOOLEAN },
@@ -859,7 +872,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    { key::kAllowCrossOriginAuthPrompt,
      prefs::kAllowCrossOriginAuthPrompt,
      base::Value::Type::BOOLEAN },
-@@ -796,15 +778,6 @@
+@@ -791,15 +773,6 @@
    { key::kPasswordDismissCompromisedAlertEnabled,
      password_manager::prefs::kPasswordDismissCompromisedAlertEnabled,
      base::Value::Type::BOOLEAN },
@@ -875,7 +888,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #if BUILDFLAG(ENABLE_PDF)
    { key::kPdfLocalFileAccessAllowedForDomains,
      prefs::kPdfLocalFileAccessAllowedForDomains,
-@@ -1034,9 +1007,6 @@
+@@ -1029,9 +1002,6 @@
    { key::kRequireOnlineRevocationChecksForLocalAnchors,
      prefs::kCertRevocationCheckingRequiredLocalAnchors,
      base::Value::Type::BOOLEAN },
@@ -885,7 +898,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    { key::kPasswordManagerBlocklist,
      password_manager::prefs::kPasswordManagerBlocklist,
      base::Value::Type::LIST },
-@@ -2014,9 +1984,6 @@
+@@ -2009,9 +1979,6 @@
    { key::kUnmanagedDeviceSignalsConsentFlowEnabled,
      device_signals::prefs::kUnmanagedDeviceSignalsConsentFlowEnabled,
      base::Value::Type::BOOLEAN },
@@ -895,7 +908,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_BSD)
    { key::kDefaultBrowserSettingEnabled,
-@@ -2081,9 +2048,6 @@
+@@ -2076,9 +2043,6 @@
      prefs::kImportDialogAutofillFormData,
      base::Value::Type::BOOLEAN },
  
@@ -905,7 +918,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    { key::kHardwareAccelerationModeEnabled,
      prefs::kHardwareAccelerationModeEnabled,
      base::Value::Type::BOOLEAN },
-@@ -2377,9 +2341,6 @@
+@@ -2381,9 +2345,6 @@
    { key::kGoogleSearchSidePanelEnabled,
      prefs::kGoogleSearchSidePanelEnabled,
      base::Value::Type::BOOLEAN },
@@ -915,7 +928,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif  // BUILDFLAG(IS_ANDROID)
    { key::kAllowBackForwardCacheForCacheControlNoStorePageEnabled,
      policy_prefs::kAllowBackForwardCacheForCacheControlNoStorePageEnabled,
-@@ -3043,28 +3004,6 @@
+@@ -3072,28 +3033,6 @@
    handlers->AddHandler(std::make_unique<GuestModePolicyHandler>());
    handlers->AddHandler(std::make_unique<LocalSyncPolicyHandler>());
    handlers->AddHandler(std::make_unique<ThemeColorPolicyHandler>());
@@ -944,7 +957,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    handlers->AddHandler(std::make_unique<IntRangePolicyHandler>(
        key::kProfileReauthPrompt, enterprise_signin::prefs::kProfileReauthPrompt,
        static_cast<int>(enterprise_signin::ProfileReauthPrompt::kDoNotPrompt),
-@@ -3139,9 +3078,6 @@
+@@ -3168,9 +3107,6 @@
        signin_legacy_policies;
  #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
      BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_BSD)
@@ -954,7 +967,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif
  
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_BSD)
-@@ -3151,17 +3087,6 @@
+@@ -3180,17 +3116,6 @@
            enterprise_reporting::kSecuritySignalsClientCertificatesSelectors,
            base::Value::Type::LIST)));
  #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -974,7 +987,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        std::make_unique<BrowserSigninPolicyHandler>(chrome_schema)));
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -182,7 +182,6 @@
+@@ -186,7 +186,6 @@
  #include "components/proxy_config/pref_proxy_config_tracker_impl.h"
  #include "components/regional_capabilities/regional_capabilities_prefs.h"
  #include "components/safe_browsing/buildflags.h"
@@ -982,7 +995,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/safety_check/safety_check_prefs.h"
  #include "components/saved_tab_groups/public/pref_names.h"
  #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
-@@ -194,7 +193,6 @@
+@@ -198,7 +197,6 @@
  #include "components/sessions/core/session_id_generator.h"
  #include "components/sharing_message/sharing_sync_preference.h"
  #include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
@@ -990,7 +1003,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/site_engagement/content/site_engagement_service.h"
-@@ -1581,7 +1579,6 @@ void RegisterLocalState(PrefRegistrySimp
+@@ -1773,7 +1771,6 @@ void RegisterLocalState(PrefRegistrySimp
    PushMessagingServiceImpl::RegisterPrefs(registry);
  #endif
    RegisterScreenshotPrefs(registry);
@@ -998,7 +1011,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    search_engines::SearchEngineChoiceService::RegisterLocalStatePrefs(registry);
    secure_origin_allowlist::RegisterPrefs(registry);
    segmentation_platform::SegmentationPlatformService::RegisterLocalStatePrefs(
-@@ -1966,7 +1963,6 @@ void RegisterProfilePrefs(user_prefs::Pr
+@@ -2162,7 +2159,6 @@ void RegisterProfilePrefs(user_prefs::Pr
  #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
    safe_browsing::file_type::RegisterProfilePrefs(registry);
  #endif
@@ -1078,7 +1091,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/search/ntp_features.h"
  #include "components/sync_preferences/pref_service_syncable.h"
  #include "content/public/browser/web_contents.h"
-@@ -271,9 +270,6 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTe
+@@ -272,9 +271,6 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTe
    prefetch::SetPreloadPagesState(prefs,
                                   prefetch::PreloadPagesState::kNoPreloading);
  
@@ -1088,7 +1101,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    EXPECT_TRUE(prefs->GetBoolean(embedder_support::kAlternateErrorPagesEnabled));
    prefs->SetBoolean(embedder_support::kAlternateErrorPagesEnabled, false);
  
-@@ -287,7 +283,6 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTe
+@@ -288,7 +284,6 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTe
  
    EXPECT_EQ(prefetch::PreloadPagesState::kNoPreloading,
              prefetch::GetPreloadPagesState(*prefs));
@@ -1108,10 +1121,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 --- a/chrome/browser/profiles/gaia_info_update_service_unittest.cc
 +++ b/chrome/browser/profiles/gaia_info_update_service_unittest.cc
-@@ -37,7 +37,6 @@
- #include "components/prefs/pref_service.h"
+@@ -38,7 +38,6 @@
  #include "components/profile_metrics/state.h"
  #include "components/signin/public/base/consent_level.h"
+ #include "components/signin/public/base/signin_metrics.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
@@ -1153,7 +1166,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_managed_status_finder.h"
  #include "content/public/browser/browser_task_traits.h"
-@@ -394,9 +393,7 @@ void ProfileAttributesStorage::AddProfil
+@@ -395,9 +394,7 @@ void ProfileAttributesStorage::AddProfil
                     params.profile_name,
                     /*include_check_for_legacy_profile_name*/ false))
            // Assume newly created profiles use a default avatar.
@@ -1166,7 +1179,7 @@ Reason: the BSD set changes lines this patch uses as context; the
      info.Set(ProfileAttributesEntry::kAccountIdKey,
 --- a/chrome/browser/profiles/profile_impl.cc
 +++ b/chrome/browser/profiles/profile_impl.cc
-@@ -154,7 +154,6 @@
+@@ -165,7 +165,6 @@
  #include "components/profile_metrics/browser_profile_type.h"
  #include "components/safe_search_api/safe_search_util.h"
  #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
@@ -1174,7 +1187,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/site_isolation/site_isolation_policy.h"
-@@ -1171,17 +1170,8 @@ void ProfileImpl::OnLocaleReady(CreateMo
+@@ -1205,17 +1204,8 @@ void ProfileImpl::OnLocaleReady(CreateMo
  #if !BUILDFLAG(IS_ANDROID)
    CHECK(!ThemeServiceFactory::GetForProfileIfExists(this));
  
@@ -1202,7 +1215,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/signin/public/identity_manager/primary_account_mutator.h"
  #include "components/signin/public/identity_manager/tribool.h"
-@@ -2051,8 +2050,7 @@ void ProfileManager::AddProfileToStorage
+@@ -2063,8 +2062,7 @@ void ProfileManager::AddProfileToStorage
        entry->SetAuthInfo(account_info.gaia, username,
                           is_consented_primary_account);
  
@@ -1212,7 +1225,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
        // Sign out if force-sign-in policy is enabled and profile is not signed
-@@ -2101,14 +2099,13 @@ void ProfileManager::AddProfileToStorage
+@@ -2113,14 +2111,13 @@ void ProfileManager::AddProfileToStorage
  
    init_params.is_ephemeral = IsForceEphemeralProfilesEnabled(profile);
    init_params.is_signed_in_with_credential_provider =
@@ -1250,24 +1263,24 @@ Reason: the BSD set changes lines this patch uses as context; the
  namespace profiles {
 --- a/chrome/browser/resources/settings/privacy_page/security/security_page.html
 +++ b/chrome/browser/resources/settings/privacy_page/security/security_page.html
-@@ -79,126 +79,6 @@
+@@ -6,124 +6,6 @@ import {HttpsFirstModeSetting} from './s
    <settings-subpage page-title="$i18n{securityPageTitle}"
        learn-more-url="$i18n{safeBrowsingHelpCenterURL}"
-       route-path$="[[routePath]]">
+       route-path="${this.routePath}">
 -    <div id="safeBrowsingSection">
 -      <h2 class="cr-title-text">$i18n{safeBrowsingSectionLabel}</h2>
 -      <settings-radio-group id="safeBrowsingRadioGroup" no-set-pref
--          pref="{{prefs.generated.safe_browsing}}"
+-          pref-key="generated.safe_browsing"
 -          selectable-elements="cr-radio-button, settings-collapse-radio-button"
--          on-change="onSafeBrowsingRadioChange_">
+-          @change="${this.onSafeBrowsingRadioChange_}">
 -        <settings-collapse-radio-button id="safeBrowsingEnhanced"
--            name="[[safeBrowsingSettingEnum_.ENHANCED]]"
--            pref="[[prefs.generated.safe_browsing]]"
+-            name="${SafeBrowsingSetting.ENHANCED}"
+-            pref-key="generated.safe_browsing"
 -            label="$i18n{safeBrowsingEnhanced}"
 -            sub-label="$i18n{safeBrowsingEnhancedDescUpdated}"
 -            indicator-aria-label="$i18n{controlledSettingPolicy}"
 -            expand-aria-label="$i18n{safeBrowsingEnhancedExpandA11yLabel}"
--            on-expand-clicked="onEnhancedProtectionExpandButtonClicked_"
+-            @expand-clicked="${this.onEnhancedProtectionExpandClicked_}"
 -            no-automatic-collapse>
 -          <div slot="collapse">
 -            <div id="enhancedProtectionDescContainer"
@@ -1333,7 +1346,8 @@ Reason: the BSD set changes lines this patch uses as context; the
 -                </ul>
 -              </div>
 -            </div>
--            <div id="learnMoreLabelContainer">
+-            <div id="learnMoreLabelContainer"
+-                @click="${this.onEnhancedProtectionLearnMoreClick_}">
 -              <div class="cr-secondary-text">
 -                $i18nRaw{safeBrowsingEnhancedLearnMoreLabel}
 -              </div>
@@ -1341,65 +1355,86 @@ Reason: the BSD set changes lines this patch uses as context; the
 -          </div>
 -        </settings-collapse-radio-button>
 -        <settings-collapse-radio-button id="safeBrowsingStandard"
--            no-collapse="[[hideExtendedReportingRadioButton_]]"
--            name="[[safeBrowsingSettingEnum_.STANDARD]]"
--            pref="[[prefs.generated.safe_browsing]]"
+-            ?no-collapse="${this.hideExtendedReportingRadioButton_}"
+-            name="${SafeBrowsingSetting.STANDARD}"
+-            pref-key="generated.safe_browsing"
 -            label="$i18n{safeBrowsingStandard}"
--            sub-label="[[getSafeBrowsingStandardSubLabel_(
--                        enableHashPrefixRealTimeLookups_)]]"
+-            sub-label="${this.getSafeBrowsingStandardSubLabel_()}"
 -            indicator-aria-label="$i18n{controlledSettingPolicy}"
 -            expand-aria-label="$i18n{safeBrowsingStandardExpandA11yLabel}"
--            info-opened="{{infoOpened_}}"
--            on-expand-clicked="onStandardProtectionExpandButtonClicked_"
+-            @expand-clicked="${this.onStandardProtectionExpandClicked_}"
 -            no-automatic-collapse>
 -          <div slot="noSelectionCollapse">
--            <template is="dom-if" if="[[!hideExtendedReportingRadioButton_]]">
+-            ${!this.hideExtendedReportingRadioButton_ ? html`
 -              <settings-toggle-button id="safeBrowsingReportingToggle"
--                pref="{{prefs.safebrowsing.scout_reporting_enabled}}"
--                label="$i18n{safeBrowsingStandardReportingLabel}"
--                sub-label="$i18n{safeBrowsingEnableExtendedReportingDesc}"
--                on-change="onSafeBrowsingExtendedReportingChange_"
--                disabled="[[getDisabledExtendedSafeBrowsing_(
--                              prefs.generated.safe_browsing.*)]]">
+-                  pref-key="safebrowsing.scout_reporting_enabled"
+-                  label="$i18n{safeBrowsingStandardReportingLabel}"
+-                  sub-label="$i18n{safeBrowsingEnableExtendedReportingDesc}"
+-                  @change="${this.onSafeBrowsingExtendedReportingChange_}"
+-                  ?disabled="${this.getDisabledExtendedSafeBrowsing_()}">
 -              </settings-toggle-button>
--            </template>
+-            ` : ''}
 -          </div>
 -        </settings-collapse-radio-button>
 -        <settings-collapse-radio-button id="safeBrowsingDisabled" no-collapse
--            name="[[safeBrowsingSettingEnum_.DISABLED]]"
--            pref="[[prefs.generated.safe_browsing]]"
+-            name="${SafeBrowsingSetting.DISABLED}"
+-            pref-key="generated.safe_browsing"
 -            label="$i18n{safeBrowsingNone}"
 -            sub-label="$i18n{safeBrowsingNoneDesc}"
 -            indicator-aria-label="$i18n{controlledSettingPolicy}">
 -        </settings-collapse-radio-button>
 -      </settings-radio-group>
 -    </div>
-     <template is="dom-if" if="[[enableHttpsFirstModeNewSettings_]]" restamp>
+     ${this.enableHttpsFirstModeNewSettings_ ? html`
        <div id="secureConnectionsSection">
          <h2 class="cr-title-text">$i18n{secureConnectionsSectionTitle}</h2>
-@@ -303,12 +183,4 @@
-         on-click="onAdvancedProtectionProgramLinkClick_"
+@@ -219,12 +101,4 @@ import {HttpsFirstModeSetting} from './s
+         @click="${this.onAdvancedProtectionProgramLinkClick_}"
          external>
      </cr-link-row>
--    <template is="dom-if" if="[[showDisableSafebrowsingDialog_]]" restamp>
+-    ${this.showDisableSafebrowsingDialog_ ? html`
 -      <settings-simple-confirmation-dialog
 -          title-text="$i18n{safeBrowsingDisableDialog}"
 -          body-text="$i18n{safeBrowsingDisableDialogDesc}"
 -          confirm-text="$i18n{safeBrowsingDisableDialogConfirm}"
--          on-close="onDisableSafebrowsingDialogClose_">
+-          @close="${this.onDisableSafebrowsingDialogClose_}">
 -      </settings-simple-confirmation-dialog>
--    </template>
+-    ` : ''}
    </settings-subpage>
 --- a/chrome/browser/resources/settings/privacy_page/security/security_page.ts
 +++ b/chrome/browser/resources/settings/privacy_page/security/security_page.ts
-@@ -246,18 +246,6 @@ export class SettingsSecurityPageElement
-     super.ready();
+@@ -62,11 +62,6 @@ export enum HttpsFirstModeSetting {
  
-     CrSettingsPrefs.initialized.then(() => {
+ export interface SettingsSecurityPageElement {
+   $: {
+-    passwordsLeakToggle: SettingsToggleButtonElement,
+-    safeBrowsingDisabled: SettingsCollapseRadioButtonElement,
+-    safeBrowsingEnhanced: SettingsCollapseRadioButtonElement,
+-    safeBrowsingRadioGroup: SettingsRadioGroupElement,
+-    safeBrowsingStandard: SettingsCollapseRadioButtonElement,
+   };
+ }
+ 
+@@ -202,9 +197,7 @@ export class SettingsSecurityPageElement
+     super.connectedCallback();
+ 
+     this.mirrorPrefs({
+-      'generated.safe_browsing': 'safeBrowsingPref_',
+       'generated.https_first_mode_enabled': 'httpsFirstModePref_',
+-      'generated.password_leak_detection': 'passwordLeakDetectionPref_',
+       'profile.password_manager_leak_detection':
+           'passwordManagerLeakDetectionPref_',
+     });
+@@ -214,20 +207,6 @@ export class SettingsSecurityPageElement
+     super.firstUpdated(changedProperties);
+ 
+     PrefService.getInstance().whenInitialized().then(() => {
 -      // Expand initial pref value manually because automatic
 -      // expanding is disabled.
 -      const prefValue =
--          this.getPref<SafeBrowsingSetting>('generated.safe_browsing').value;
+-          PrefService.getInstance()
+-              .getPref<SafeBrowsingSetting>('generated.safe_browsing')
+-              .value;
 -      if (prefValue === SafeBrowsingSetting.ENHANCED) {
 -        this.$.safeBrowsingEnhanced.expanded = true;
 -      } else if (prefValue === SafeBrowsingSetting.STANDARD) {
@@ -1411,7 +1446,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        // The HTTPS-First Mode generated pref should never be set to
        // ENABLED_BALANCED if the feature flag is not enabled.
        if (!loadTimeData.getBoolean('enableHttpsFirstModeNewSettings')) {
-@@ -267,10 +255,6 @@ export class SettingsSecurityPageElement
+@@ -238,10 +217,6 @@ export class SettingsSecurityPageElement
        }
      });
  
@@ -1422,27 +1457,69 @@ Reason: the BSD set changes lines this patch uses as context; the
      // Initialize the last focus time on page load.
      this.lastFocusTime_ = HatsBrowserProxyImpl.getInstance().now();
  
-@@ -410,8 +394,7 @@ export class SettingsSecurityPageElement
+@@ -273,10 +248,6 @@ export class SettingsSecurityPageElement
+         SafeBrowsingInteractions.SAFE_BROWSING_SHOWED);
+     const queryParams = Router.getInstance().getQueryParameters();
+     const section = queryParams.get('q');
+-    if (section === 'enhanced') {
+-      this.$.safeBrowsingEnhanced.expanded = false;
+-      this.$.safeBrowsingStandard.expanded = false;
+-    }
+ 
+     this.eventTracker_.add(window, 'focus', this.onFocus_.bind(this));
+     this.eventTracker_.add(window, 'blur', this.onBlur_.bind(this));
+@@ -340,8 +311,6 @@ export class SettingsSecurityPageElement
+    * events
+    */
+   private updateCollapsedButtons_() {
+-    this.$.safeBrowsingEnhanced.updateCollapsed();
+-    this.$.safeBrowsingStandard.updateCollapsed();
    }
  
-   private getDisabledExtendedSafeBrowsing_(): boolean {
--    return this.getPref('generated.safe_browsing').value !==
--        SafeBrowsingSetting.STANDARD;
+   private async updateJavascriptOptimizerEnabledByDefault_() {
+@@ -359,21 +328,6 @@ export class SettingsSecurityPageElement
+    * selection.
+    */
+   protected onSafeBrowsingRadioChange_() {
+-    const selected =
+-        Number.parseInt(this.$.safeBrowsingRadioGroup.selected || '', 10);
+-    const prefValue =
+-        PrefService.getInstance().getPref('generated.safe_browsing').value;
+-    if (prefValue !== selected) {
+-      this.recordInteractionHistogramOnRadioChange_(selected);
+-      this.recordActionOnRadioChange_(selected);
+-      this.interactedWithPage_(toSecurityPageInteraction(selected));
+-    }
+-    if (selected === SafeBrowsingSetting.DISABLED) {
+-      this.showDisableSafebrowsingDialog_ = true;
+-    } else {
+-      this.updateCollapsedButtons_();
+-      this.$.safeBrowsingRadioGroup.sendPrefChange();
+-    }
+   }
+ 
+   private interactedWithPage_(securityPageInteraction:
+@@ -382,7 +336,7 @@ export class SettingsSecurityPageElement
+   }
+ 
+   protected getDisabledExtendedSafeBrowsing_(): boolean {
+-    return this.safeBrowsingPref_?.value !== SafeBrowsingSetting.STANDARD;
 +    return true;
    }
  
-   private getSafeBrowsingStandardSubLabel_(): string {
-@@ -423,19 +406,6 @@ export class SettingsSecurityPageElement
+   protected getSafeBrowsingStandardSubLabel_(): string {
+@@ -394,20 +348,6 @@ export class SettingsSecurityPageElement
  
-   private getPasswordsLeakToggleSubLabel_(): string {
+   protected getPasswordsLeakToggleSubLabel_(): string {
      let subLabel = this.i18n('passwordsLeakDetectionGeneralDescription');
 -    // If the backing password leak detection preference is enabled, but the
 -    // generated preference is off and user control is disabled, then additional
 -    // text explaining that the feature will be enabled if the user signs in is
 -    // added.
--    if (this.prefs !== undefined) {
--      const generatedPref = this.getPref('generated.password_leak_detection');
--      if (this.getPref('profile.password_manager_leak_detection').value &&
+-    if (this.passwordLeakDetectionPref_ &&
+-        this.passwordManagerLeakDetectionPref_) {
+-      const generatedPref = this.passwordLeakDetectionPref_;
+-      if (this.passwordManagerLeakDetectionPref_.value &&
 -          !generatedPref.value && generatedPref.userControlDisabled) {
 -        subLabel +=
 -            ' ' +  // Whitespace is a valid sentence separator w.r.t. i18n.
@@ -1452,6 +1529,24 @@ Reason: the BSD set changes lines this patch uses as context; the
      return subLabel;
    }
  
+@@ -498,17 +438,10 @@ export class SettingsSecurityPageElement
+     this.recordActionOnSafeBrowsingDialogClose_(confirmed);
+     // Check if the dialog was confirmed before closing it.
+     if (confirmed) {
+-      this.$.safeBrowsingRadioGroup.sendPrefChange();
+       this.updateCollapsedButtons_();
+-    } else {
+-      this.$.safeBrowsingRadioGroup.resetToPrefValue();
+     }
+ 
+     this.showDisableSafebrowsingDialog_ = false;
+-
+-    // Set focus back to the no protection button regardless of user interaction
+-    // with the dialog, as it was the entry point to the dialog.
+-    focusWithoutInk(this.$.safeBrowsingDisabled);
+   }
+ 
+   protected onEnhancedProtectionExpandClicked_() {
 --- a/chrome/browser/resources/settings/site_settings/site_settings_page.ts
 +++ b/chrome/browser/resources/settings/site_settings/site_settings_page.ts
 @@ -61,7 +61,7 @@ function getCategoryItemMap(): Map<Conte
@@ -1542,7 +1637,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/safe_browsing/core/common/safebrowsing_constants.h"
  #include "components/safe_browsing/core/common/utils.h"
  #include "components/security_interstitials/core/unsafe_resource.h"
-@@ -1512,14 +1511,6 @@ bool ChromePasswordProtectionService::Ha
+@@ -1517,14 +1516,6 @@ bool ChromePasswordProtectionService::Ha
  }
  
  void ChromePasswordProtectionService::OnWarningTriggerChanged() {
@@ -1557,7 +1652,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    // Clears captured enterprise password hashes or GSuite sync password hashes.
    password_manager::PasswordReuseManager* reuse_manager =
        GetPasswordReuseManager();
-@@ -1701,7 +1692,7 @@ TriggerManager* ChromePasswordProtection
+@@ -1707,7 +1698,7 @@ TriggerManager* ChromePasswordProtection
  }
  
  bool ChromePasswordProtectionService::IsSafeBrowsingEnabled() {
@@ -1566,7 +1661,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  bool ChromePasswordProtectionService::IsExtendedReporting() {
-@@ -1721,54 +1712,7 @@ bool ChromePasswordProtectionService::Is
+@@ -1727,54 +1718,7 @@ bool ChromePasswordProtectionService::Is
  bool ChromePasswordProtectionService::IsPingingEnabled(
      LoginReputationClientRequest::TriggerType trigger_type,
      ReusedPasswordAccountType password_type) {
@@ -1621,7 +1716,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  RequestOutcome ChromePasswordProtectionService::GetPingNotSentReason(
-@@ -2013,23 +1957,6 @@ MaybeCreateCommitDeferringCondition(
+@@ -2020,23 +1964,6 @@ MaybeCreateCommitDeferringCondition(
               : nullptr;
  }
  
@@ -1795,7 +1890,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 --- a/chrome/browser/safe_browsing/safe_browsing_service.cc
 +++ b/chrome/browser/safe_browsing/safe_browsing_service.cc
-@@ -320,7 +320,6 @@ bool SafeBrowsingServiceImpl::IsUserElig
+@@ -323,7 +323,6 @@ SafeBrowsingServiceImpl::ProfileState::~
  
  SafeBrowsingServiceImpl::SafeBrowsingServiceImpl()
      : services_delegate_(ServicesDelegate::Create(this)),
@@ -1813,7 +1908,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    return nullptr;
  }
  
-@@ -542,9 +538,6 @@ void SafeBrowsingServiceImpl::OnProfileA
+@@ -543,9 +539,6 @@ void SafeBrowsingServiceImpl::OnProfileA
    std::unique_ptr<PrefChangeRegistrar> registrar =
        std::make_unique<PrefChangeRegistrar>();
    registrar->Init(pref_service);
@@ -1823,9 +1918,9 @@ Reason: the BSD set changes lines this patch uses as context; the
    // ClientSideDetectionService will need to be refresh the models
    // renderers have if extended-reporting changes.
    registrar->Add(prefs::kSafeBrowsingScoutReportingEnabled,
-@@ -588,14 +581,6 @@ void SafeBrowsingServiceImpl::OnProfileA
-                           NoCachedPopulationReason::kChangeMbbPref));
-   user_population_prefs_[pref_service] = std::move(user_population_registrar);
+@@ -590,14 +583,6 @@ void SafeBrowsingServiceImpl::OnProfileA
+   profile_state.user_population_prefs_registrar =
+       std::move(user_population_registrar);
  
 -  // Record the current pref state for standard protection.
 -  UMA_HISTOGRAM_BOOLEAN(kSafeBrowsingEnabledHistogramName,
@@ -1838,17 +1933,21 @@ Reason: the BSD set changes lines this patch uses as context; the
  
    // Record the current enhanced protection pref state and JS Optimizer setting
    // for regular profiles only
-@@ -753,18 +738,6 @@ void SafeBrowsingServiceImpl::RefreshSta
+@@ -752,22 +737,6 @@ void SafeBrowsingServiceImpl::RefreshSta
  
    // Check if any profile requires the service to be active.
    enabled_by_prefs_ = false;
 -  estimated_extended_reporting_by_prefs_ = SBER_LEVEL_OFF;
--  for (const auto& pref : prefs_map_) {
--    if (IsSafeBrowsingEnabled(*pref.first)) {
+-  for (const auto& [profile, state] : profile_states_) {
+-    if (!state.prefs_registrar) {
+-      continue;
+-    }
+-    PrefService* prefs = profile->GetPrefs();
+-    if (IsSafeBrowsingEnabled(*prefs)) {
 -      enabled_by_prefs_ = true;
 -
 -      ExtendedReportingLevel erl =
--          safe_browsing::GetExtendedReportingLevel(*pref.first);
+-          safe_browsing::GetExtendedReportingLevel(*prefs);
 -      if (erl != SBER_LEVEL_OFF) {
 -        estimated_extended_reporting_by_prefs_ = erl;
 -      }
@@ -1882,7 +1981,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -
    // Get current enabled status. Must be called on IO thread.
    bool enabled() const {
-     DCHECK_CURRENTLY_ON(content::BrowserThread::IO);
+     CHECK_CURRENTLY_ON(content::BrowserThread::IO, base::NotFatalUntil::M162);
 @@ -382,10 +372,6 @@ class SafeBrowsingServiceImpl : public S
  
    std::unique_ptr<ProxyConfigMonitor> proxy_config_monitor_;
@@ -1949,7 +2048,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "google_apis/google_api_keys.h"
  
  #if BUILDFLAG(IS_CHROMEOS)
-@@ -95,13 +94,9 @@ signin::AccountConsistencyMethod Compute
+@@ -96,13 +95,9 @@ signin::AccountConsistencyMethod Compute
  #if BUILDFLAG(ENABLE_MIRROR)
    return AccountConsistencyMethod::kMirror;
  #elif BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -1963,10 +2062,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  #else
    NOTREACHED();
  #endif
-@@ -113,28 +108,6 @@ AccountConsistencyModeManager::AccountCo
+@@ -114,28 +109,6 @@ AccountConsistencyModeManager::AccountCo
      : profile_(profile) {
-   DCHECK(profile_);
-   DCHECK(ShouldBuildServiceForProfile(profile));
+   CHECK(profile_, base::NotFatalUntil::M162);
+   CHECK(ShouldBuildServiceForProfile(profile), base::NotFatalUntil::M162);
 -#if BUILDFLAG(ENABLE_DICE_SUPPORT)
 -  auto* entry = g_browser_process->profile_manager()
 -                    ? g_browser_process->profile_manager()
@@ -1991,8 +2090,8 @@ Reason: the BSD set changes lines this patch uses as context; the
 -#endif
  
    account_consistency_ = ComputeAccountConsistencyMethod(profile_);
-   DCHECK_EQ(account_consistency_, ComputeAccountConsistencyMethod(profile_));
-@@ -146,7 +119,6 @@ AccountConsistencyModeManager::~AccountC
+   CHECK_EQ(account_consistency_, ComputeAccountConsistencyMethod(profile_),
+@@ -148,7 +121,6 @@ AccountConsistencyModeManager::~AccountC
  // static
  void AccountConsistencyModeManager::RegisterProfilePrefs(
      user_prefs::PrefRegistrySyncable* registry) {
@@ -2002,7 +2101,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  // static
 --- a/chrome/browser/signin/account_consistency_mode_manager_unittest.cc
 +++ b/chrome/browser/signin/account_consistency_mode_manager_unittest.cc
-@@ -19,7 +19,6 @@
+@@ -22,7 +22,6 @@
  #include "components/prefs/testing_pref_store.h"
  #include "components/signin/public/base/account_consistency_method.h"
  #include "components/signin/public/base/signin_buildflags.h"
@@ -2012,7 +2111,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "testing/gtest/include/gtest/gtest.h"
 --- a/chrome/browser/signin/account_preview_data_service_factory.cc
 +++ b/chrome/browser/signin/account_preview_data_service_factory.cc
-@@ -49,29 +49,7 @@ AccountPreviewDataServiceFactory::GetIns
+@@ -51,30 +51,7 @@ AccountPreviewDataServiceFactory::GetIns
  std::unique_ptr<KeyedService>
  AccountPreviewDataServiceFactory::BuildServiceInstanceForBrowserContext(
      content::BrowserContext* context) const {
@@ -2032,6 +2131,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -      ProfileMetricsServiceFactory::GetForProfile(profile);
 -
 -  return std::make_unique<signin::AccountPreviewDataServiceImpl>(
+-      ChromeSigninClientFactory::GetForProfile(profile),
 -      IdentityManagerFactory::GetForProfile(profile),
 -      SyncServiceFactory::GetForProfile(profile),
 -      g_browser_process->local_state(), profile->GetPrefs(),
@@ -2052,7 +2152,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/signin/public/identity_manager/accounts_mutator.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
-@@ -210,25 +209,11 @@ void AccountsPolicyManager::Initialize()
+@@ -211,25 +210,11 @@ void AccountsPolicyManager::Initialize()
    EnsurePrimaryAccountAllowedForProfile(
        profile_, signin_metrics::ProfileSignout::kSigninNotAllowedOnProfileInit);
  
@@ -2078,7 +2178,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    if (identity_manager->AreRefreshTokensLoaded()) {
      OnRefreshTokensLoaded();
    }
-@@ -237,7 +222,6 @@ void AccountsPolicyManager::Initialize()
+@@ -238,7 +223,6 @@ void AccountsPolicyManager::Initialize()
  void AccountsPolicyManager::Shutdown() {
    profile_pref_change_registrar_.RemoveAll();
    local_state_pref_registrar_.RemoveAll();
@@ -2086,7 +2186,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void AccountsPolicyManager::OnGoogleServicesUsernamePatternChanged() {
-@@ -317,9 +301,7 @@ void AccountsPolicyManager::EnsurePrimar
+@@ -318,9 +302,7 @@ void AccountsPolicyManager::EnsurePrimar
            << ", ProfileSignoutSource="
            << static_cast<int>(clear_primary_account_source)
            << ", signin.allowed preference="
@@ -2128,15 +2228,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
 --- a/chrome/browser/signin/chrome_device_id_helper.cc
 +++ b/chrome/browser/signin/chrome_device_id_helper.cc
-@@ -18,7 +18,6 @@
- #include "chrome/browser/ash/profiles/profile_helper.h"
+@@ -17,7 +17,6 @@
  #include "chrome/browser/browser_process.h"
  #include "components/prefs/pref_service.h"
+ #include "components/signin/public/base/device_id_helper.h"
 -#include "components/signin/public/base/signin_pref_names.h"
- #include "components/signin/public/base/signin_switches.h"
  #include "components/user_manager/known_user.h"
  #include "components/user_manager/user_manager.h"
-@@ -87,21 +86,11 @@ void MigrateSigninScopedDeviceId(Profile
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+@@ -58,21 +57,11 @@ void MigrateSigninScopedDeviceId(Profile
    user_manager::KnownUser known_user(g_browser_process->local_state());
    const AccountId account_id = user->GetAccountId();
    if (known_user.GetDeviceId(account_id).empty()) {
@@ -2147,15 +2247,11 @@ Reason: the BSD set changes lines this patch uses as context; the
 -      // not been done yet.
 -      known_user.SetDeviceId(account_id, legacy_device_id);
 -    } else {
--      known_user.SetDeviceId(
--          account_id, GenerateSigninScopedDeviceId(
--                          user_manager::UserManager::Get()
--                              ->IsUserNonCryptohomeDataEphemeral(account_id)));
+       known_user.SetDeviceId(
+           account_id, signin::GenerateSigninScopedDeviceId(
+                           user_manager::UserManager::Get()
+                               ->IsUserNonCryptohomeDataEphemeral(account_id)));
 -    }
-+    known_user.SetDeviceId(
-+        account_id, GenerateSigninScopedDeviceId(
-+                        user_manager::UserManager::Get()
-+                            ->IsUserNonCryptohomeDataEphemeral(account_id)));
    }
 -  profile->GetPrefs()->SetString(prefs::kGoogleServicesSigninScopedDeviceId,
 -                                 std::string());
@@ -2164,7 +2260,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif  // BUILDFLAG(IS_CHROMEOS)
 --- a/chrome/browser/signin/chrome_signin_client.cc
 +++ b/chrome/browser/signin/chrome_signin_client.cc
-@@ -52,7 +52,6 @@
+@@ -53,7 +53,6 @@
  #include "components/signin/public/base/signin_buildflags.h"
  #include "components/signin/public/base/signin_client.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2172,6 +2268,19 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/identity_manager/access_token_info.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
+@@ -285,12 +284,6 @@ class ChromeOAuthConsumerRegistry : publ
+ };
+ 
+ void ClearPrefsForOtrProfile(PrefService* prefs) {
+-  prefs->SetBoolean(prefs::kSigninAllowed, false);
+-  prefs->SetString(prefs::kGaiaCookieLastListAccountsBinaryData, "");
+-  prefs->SetString(prefs::kGoogleServicesAccountId, "");
+-  prefs->SetBoolean(prefs::kGoogleServicesConsentedToSync, false);
+-  prefs->SetString(prefs::kGoogleServicesSigninScopedDeviceId, "");
+-  prefs->SetList(prefs::kAccountInfo, base::ListValue());
+ }
+ 
+ }  // namespace
 --- a/chrome/browser/signin/chromeos_mirror_account_consistency_browsertest.cc
 +++ b/chrome/browser/signin/chromeos_mirror_account_consistency_browsertest.cc
 @@ -19,7 +19,6 @@
@@ -2184,7 +2293,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/user_manager/user.h"
 --- a/chrome/browser/signin/dice_browsertest.cc
 +++ b/chrome/browser/signin/dice_browsertest.cc
-@@ -90,7 +90,6 @@
+@@ -94,7 +94,6 @@
  #include "components/signin/public/base/signin_buildflags.h"
  #include "components/signin/public/base/signin_client.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2194,7 +2303,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 --- a/chrome/browser/signin/dice_web_signin_interceptor.cc
 +++ b/chrome/browser/signin/dice_web_signin_interceptor.cc
-@@ -81,7 +81,6 @@
+@@ -83,7 +83,6 @@
  #include "components/search_engines/template_url_service.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2202,7 +2311,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_capabilities.h"
-@@ -433,12 +432,6 @@ void DiceWebSigninInterceptor::RegisterP
+@@ -548,12 +547,6 @@ void DiceWebSigninInterceptor::RegisterP
                                 std::string());
    registry->RegisterBooleanPref(
        prefs::kManagedAccountsSigninRestrictionScopeMachine, false);
@@ -2215,13 +2324,14 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  std::optional<SigninInterceptionHeuristicOutcome>
-@@ -1802,16 +1795,6 @@ void DiceWebSigninInterceptor::
+@@ -2058,17 +2051,6 @@ void DiceWebSigninInterceptor::
            g_browser_process->browser_policy_connector(),
            g_browser_process->system_network_context_manager()
                ->GetSharedURLLoaderFactory());
 -  state_->account_level_signin_restriction_policy_fetcher_
 -      ->GetManagedAccountsSigninRestriction(
--          identity_manager_, account_info.GetAccountId(), std::move(callback),
+-          identity_manager_, account_info.GetAccountId(),
+-          std::move(fetch_callback),
 -          policy::utils::IsPolicyTestingEnabled(profile_->GetPrefs(),
 -                                                chrome::GetChannel())
 -              ? profile_->GetPrefs()
@@ -2234,7 +2344,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  void DiceWebSigninInterceptor::
 --- a/chrome/browser/signin/header_modification_delegate_impl.cc
 +++ b/chrome/browser/signin/header_modification_delegate_impl.cc
-@@ -18,7 +18,6 @@
+@@ -19,7 +19,6 @@
  #include "chrome/browser/sync/sync_service_factory.h"
  #include "components/policy/core/common/policy_pref_names.h"
  #include "components/prefs/pref_service.h"
@@ -2242,7 +2352,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
-@@ -240,8 +239,7 @@ void HeaderModificationDelegateImpl::Pro
+@@ -248,8 +247,7 @@ void HeaderModificationDelegateImpl::Pro
  #endif
        is_sync_feature_enabled,
  #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -2264,30 +2374,30 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "google_apis/gaia/gaia_urls.h"
 --- a/chrome/browser/signin/signin_promo.cc
 +++ b/chrome/browser/signin/signin_promo.cc
-@@ -22,7 +22,6 @@
+@@ -24,7 +24,6 @@
  #include "components/pref_registry/pref_registry_syncable.h"
  #include "components/prefs/pref_service.h"
  #include "components/signin/public/base/signin_metrics.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_switches.h"
+ #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
  #include "components/sync/base/features.h"
- #include "content/public/browser/browser_context.h"
-@@ -232,12 +231,6 @@ void RegisterProfilePrefs(
- 
-   // Signin promo limits experiment prefs.
+@@ -271,12 +270,6 @@ void RegisterProfilePrefs(
+   registry->RegisterIntegerPref(prefs::kDiceSigninUserMenuPromoCount, 0);
    registry->RegisterIntegerPref(
--      prefs::kAddressSignInPromoShownCountPerProfileForLimitsExperiment, 0);
--  registry->RegisterIntegerPref(
--      prefs::kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment, 0);
--  registry->RegisterIntegerPref(
--      prefs::kPasswordSignInPromoShownCountPerProfileForLimitsExperiment, 0);
--  registry->RegisterIntegerPref(
-       prefs::kAddressSignInPromoDismissCountPerProfileForLimitsExperiment, 0);
+       prefs::kAutofillSignInPromoDismissCountPerProfile, 0);
+-  registry->RegisterIntegerPref(prefs::kPasswordSignInPromoShownCountPerProfile,
+-                                0);
+-  registry->RegisterIntegerPref(prefs::kAddressSignInPromoShownCountPerProfile,
+-                                0);
+-  registry->RegisterIntegerPref(prefs::kBookmarkSignInPromoShownCountPerProfile,
+-                                0);
    registry->RegisterIntegerPref(
-       prefs::kPasswordSignInPromoDismissCountPerProfileForLimitsExperiment, 0);
+       prefs::kHistoryPageHistorySyncPromoShownCountPerProfile, 0);
+   registry->RegisterTimePref(
 --- a/chrome/browser/signin/signin_promo_util.cc
 +++ b/chrome/browser/signin/signin_promo_util.cc
-@@ -28,7 +28,6 @@
+@@ -29,7 +29,6 @@
  #include "components/prefs/scoped_user_pref_update.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2295,7 +2405,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/signin/public/identity_manager/primary_account_mutator.h"
-@@ -307,21 +306,7 @@ bool IsAllowedByPromoFrequency(Profile&
+@@ -312,21 +311,7 @@ bool IsAllowedByPromoFrequency(Profile&
  }
  
  bool WasPreviouslySyncingWithPrimaryAccount(Profile* profile) {
@@ -2317,7 +2427,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  ProfileMenuAvatarButtonPromoInfo
-@@ -430,6 +415,7 @@ syncer::DataType GetDataTypeFromSignInPr
+@@ -435,6 +420,7 @@ syncer::DataType GetDataTypeFromSignInPr
    }
  }
  
@@ -2325,7 +2435,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  bool PromoTypeHasSyncableData(SignInPromoType type) {
    switch (type) {
      case SignInPromoType::kPassword:
-@@ -450,49 +436,19 @@ bool PromoTypeHasSyncableData(SignInProm
+@@ -455,43 +441,19 @@ bool PromoTypeHasSyncableData(SignInProm
  }
  
  int GetAddressPromoShownCount(Profile& profile, const GaiaId& gaia_id) {
@@ -2335,9 +2445,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
 -
 -  return profile.GetPrefs()->GetInteger(
--      base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
--          ? prefs::kAddressSignInPromoShownCountPerProfileForLimitsExperiment
--          : prefs::kAddressSignInPromoShownCountPerProfile);
+-      prefs::kAddressSignInPromoShownCountPerProfile);
 +  return 0;
  }
  
@@ -2348,9 +2456,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
 -
 -  return profile.GetPrefs()->GetInteger(
--      base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
--          ? prefs::kPasswordSignInPromoShownCountPerProfileForLimitsExperiment
--          : prefs::kPasswordSignInPromoShownCountPerProfile);
+-      prefs::kPasswordSignInPromoShownCountPerProfile);
 +  return 0;
  }
  
@@ -2372,14 +2478,12 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
 -
 -  return profile.GetPrefs()->GetInteger(
--      base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
--          ? prefs::kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment
--          : prefs::kBookmarkSignInPromoShownCountPerProfile);
+-      prefs::kBookmarkSignInPromoShownCountPerProfile);
 +  return 0;
  }
  
  int GetContextualPromoDismissCountPerSignedOutProfile(Profile& profile,
-@@ -551,6 +507,7 @@ int GetContextualPromoDismissCountPerAcc
+@@ -531,6 +493,7 @@ int GetContextualPromoDismissCountPerAcc
    }
  }
  
@@ -2387,7 +2491,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  bool ShouldShowPromoBasedOnImpressionOrDismissalCount(Profile& profile,
                                                        SignInPromoType type) {
    // Footer sign in promos are always shown.
-@@ -628,6 +585,7 @@ bool IsDataTypeManagedByPolicy(const syn
+@@ -601,6 +564,7 @@ bool IsDataTypeManagedByPolicy(const syn
  
  // Common eligibility checks for signin promos relating to the syncing of an
  // underlying syncable data type.
@@ -2395,7 +2499,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  bool CanShowPromoForSyncableDataType(SignInPromoType type, Profile& profile) {
    syncer::SyncPrefs prefs(profile.GetPrefs());
    // Don't show if sync is not allowed to start or is running in local mode.
-@@ -659,53 +617,7 @@ bool CanShowPromoForSyncableDataType(Sig
+@@ -632,53 +596,7 @@ bool CanShowPromoForSyncableDataType(Sig
  // Needs additional checks depending on the type of the promo.
  // `profile` is the profile of the tab the promo would be shown on.
  bool ShouldShowSignInPromoCommon(Profile& profile, SignInPromoType type) {
@@ -2415,12 +2519,12 @@ Reason: the BSD set changes lines this patch uses as context; the
 -
 -  // Don't show for supervised child profiles.
 -  if (original_profile.IsChild()) {
-     return false;
+-    return false;
 -  }
 -
 -  // Don't show if sign in can't be offered (ex: signin disallowed).
 -  if (!CanOfferSignInForPromos(original_profile)) {
--    return false;
+     return false;
 -  }
 -
 -  if (PromoTypeHasSyncableData(type) &&
@@ -2449,7 +2553,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-@@ -715,32 +627,7 @@ bool ShouldShowSignInPromoCommon(Profile
+@@ -688,32 +606,7 @@ bool ShouldShowSignInPromoCommon(Profile
  #if BUILDFLAG(ENABLE_EXTENSIONS)
  bool ShouldShowExtensionSignInPromo(Profile& profile,
                                      const extensions::Extension& extension) {
@@ -2482,7 +2586,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
  
-@@ -779,30 +666,7 @@ bool ShouldShowSearchAIModeSignInPromo(P
+@@ -752,30 +645,7 @@ bool ShouldShowSearchAIModeSignInPromo(P
  }
  
  bool ShouldShowBookmarkSignInPromo(Profile& profile) {
@@ -2513,7 +2617,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  bool ShouldShowComposeboxDriveContextMenuOptionSignInPromo(Profile& profile) {
-@@ -886,88 +750,6 @@ SignInPromoType GetSignInPromoTypeFromAc
+@@ -859,76 +729,6 @@ SignInPromoType GetSignInPromoTypeFromAc
  #if BUILDFLAG(ENABLE_DICE_SUPPORT)
  void RecordSignInPromoShown(signin_metrics::AccessPoint access_point,
                              Profile* profile) {
@@ -2530,18 +2634,10 @@ Reason: the BSD set changes lines this patch uses as context; the
 -    const char* pref_name;
 -    switch (promo_type) {
 -      case SignInPromoType::kPassword:
--        pref_name =
--            base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
--                ? prefs::
--                      kPasswordSignInPromoShownCountPerProfileForLimitsExperiment
--                : prefs::kPasswordSignInPromoShownCountPerProfile;
+-        pref_name = prefs::kPasswordSignInPromoShownCountPerProfile;
 -        break;
 -      case SignInPromoType::kAddress:
--        pref_name =
--            base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
--                ? prefs::
--                      kAddressSignInPromoShownCountPerProfileForLimitsExperiment
--                : prefs::kAddressSignInPromoShownCountPerProfile;
+-        pref_name = prefs::kAddressSignInPromoShownCountPerProfile;
 -        break;
 -      case SignInPromoType::kSearchAIMode:
 -        pref_name = prefs::kSearchAIModeSignInPromoShownCountPerProfile;
@@ -2553,11 +2649,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -        if (!base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
 -          return;
 -        }
--        pref_name =
--            base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
--                ? prefs::
--                      kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment
--                : prefs::kBookmarkSignInPromoShownCountPerProfile;
+-        pref_name = prefs::kBookmarkSignInPromoShownCountPerProfile;
 -        break;
 -      case SignInPromoType::kExtension:
 -      case SignInPromoType::kSendTabToSelf:
@@ -2601,10 +2693,10 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
  }
  
- bool ShouldUseAutofillSignInPromoLimits(signin::SignInPromoType promo_type) {
+ void RecordAvatarButtonPromoAcceptedAtPromoShownCount(
 --- a/chrome/browser/signin/signin_ui_util.cc
 +++ b/chrome/browser/signin/signin_ui_util.cc
-@@ -46,7 +46,6 @@
+@@ -45,7 +45,6 @@
  #include "components/signin/core/browser/account_preview_data_service.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2641,7 +2733,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/browser/signin/signin_util_win.cc
 +++ b/chrome/browser/signin/signin_util_win.cc
-@@ -42,7 +42,6 @@
+@@ -43,7 +43,6 @@
  #include "components/signin/core/browser/about_signin_internals.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2649,8 +2741,8 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/accounts_mutator.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/signin/public/identity_manager/primary_account_mutator.h"
-@@ -210,9 +209,6 @@ void ImportCredentialsFromProvider(Profi
-                                        account_id, profile));
+@@ -155,9 +154,6 @@ void ImportCredentialsFromProvider(Profi
+           profile, base::BindOnce(&ShowHistorySyncPromo, account_id, profile));
      }
    }
 -
@@ -2659,31 +2751,33 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  // Extracts the |cred_provider_gaia_id| and |cred_provider_email| for the user
-@@ -389,18 +385,7 @@ bool ReauthWithCredentialProviderIfPossi
+@@ -331,20 +327,7 @@ bool ReauthWithCredentialProviderIfPossi
    //  - The profile is marked as having been signed in with a system credential.
    //  - The profile is already signed in.
    //  - The profile is in an auth error state.
 -  auto* identity_manager = IdentityManagerFactory::GetForProfile(profile);
 -  if (!(profile->GetPrefs()->GetBoolean(
 -            prefs::kSignedInWithCredentialProvider) &&
--        identity_manager->HasPrimaryAccount(GetConsentLevel()) &&
+-        identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin) &&
 -        identity_manager->HasAccountWithRefreshTokenInPersistentErrorState(
--            identity_manager->GetPrimaryAccountId(GetConsentLevel())))) {
+-            identity_manager->GetPrimaryAccountId(
+-                signin::ConsentLevel::kSignin)))) {
      return false;
 -  }
 -
 -  const GaiaId gaia_id =
--      identity_manager->GetPrimaryAccountInfo(GetConsentLevel()).gaia;
+-      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
+-          .gaia;
 -  return TrySigninWithCredentialProvider(profile, gaia_id, /*is_reauth=*/true);
  }
  
  }  // namespace signin_util
 --- a/chrome/browser/signin/signin_util_win_browsertest.cc
 +++ b/chrome/browser/signin/signin_util_win_browsertest.cc
-@@ -47,7 +47,6 @@
- #include "components/keep_alive_registry/keep_alive_types.h"
- #include "components/keep_alive_registry/scoped_keep_alive.h"
+@@ -49,7 +49,6 @@
  #include "components/prefs/pref_service.h"
+ #include "components/signin/public/base/consent_level.h"
+ #include "components/signin/public/base/signin_metrics.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
@@ -2733,7 +2827,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/browser/ssl/ssl_browsertest.cc
 +++ b/chrome/browser/ssl/ssl_browsertest.cc
-@@ -97,7 +97,6 @@
+@@ -98,7 +98,6 @@
  #include "components/prefs/testing_pref_service.h"
  #include "components/safe_browsing/buildflags.h"
  #include "components/safe_browsing/core/common/features.h"
@@ -2753,7 +2847,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 --- a/chrome/browser/sync/sync_service_factory.cc
 +++ b/chrome/browser/sync/sync_service_factory.cc
-@@ -314,8 +314,6 @@ syncer::DataTypeController::TypeVector C
+@@ -313,8 +313,6 @@ syncer::DataTypeController::TypeVector C
  
    builder.SetDataTypeStoreService(
        DataTypeStoreServiceFactory::GetForProfile(profile));
@@ -2762,7 +2856,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
    builder.SetExtensionSyncService(ExtensionSyncService::Get(profile));
-@@ -584,7 +582,6 @@ SyncServiceFactory::SyncServiceFactory()
+@@ -582,7 +580,6 @@ SyncServiceFactory::SyncServiceFactory()
    DependsOn(PasswordSenderServiceFactory::GetInstance());
    DependsOn(ProfilePasswordStoreFactory::GetInstance());
  
@@ -2782,7 +2876,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/sync/service/sync_service.h"
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -127,7 +127,6 @@
+@@ -129,7 +129,6 @@
  #include "components/sessions/core/tab_restore_service.h"
  #include "components/signin/public/base/signin_buildflags.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -2792,7 +2886,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/tab_groups/tab_group_id.h"
 --- a/chrome/browser/ui/chrome_pages.cc
 +++ b/chrome/browser/ui/chrome_pages.cc
-@@ -88,7 +88,6 @@
+@@ -87,7 +87,6 @@
  #include "base/metrics/histogram_functions.h"
  #include "chrome/browser/signin/identity_manager_factory.h"
  #include "chrome/browser/web_applications/web_app_utils.h"
@@ -2821,7 +2915,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/unified_consent/pref_names.h"
  #include "components/version_info/channel.h"
  
-@@ -77,9 +75,6 @@ bool HasNonDefaultPrivacySetting(Profile
+@@ -78,9 +76,6 @@ bool HasNonDefaultPrivacySetting(Profile
    auto* prefs = profile->GetPrefs();
  
    std::vector<std::string> prefs_to_check = {
@@ -2831,7 +2925,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        prefs::kEnableDoNotTrack,
        password_manager::prefs::kPasswordLeakDetectionEnabled,
        prefs::kCookieControlsMode,
-@@ -97,13 +92,9 @@ bool HasNonDefaultPrivacySetting(Profile
+@@ -98,13 +93,9 @@ bool HasNonDefaultPrivacySetting(Profile
    // Users consenting to sync automatically enable UKM collection
    auto* ukm_pref = prefs->FindPreference(
        unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled);
@@ -2846,7 +2940,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
    // Check the default value for each user facing content setting. Note that
    // this will not include content setting exceptions set via permission
-@@ -156,6 +147,7 @@ std::map<std::string, bool> GetPrivacySe
+@@ -157,6 +148,7 @@ std::map<std::string, bool> GetPrivacySe
  
  // Returns true if the threat_type is not in the phishing, malware, unwanted
  // software, or billing threat categories.
@@ -2854,7 +2948,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  bool IsOtherSBInterstitialCategory(safe_browsing::SBThreatType threat_type) {
    switch (threat_type) {
      case safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING:
-@@ -176,8 +168,6 @@ std::map<std::string, bool> BuildProduct
+@@ -177,8 +169,6 @@ std::map<std::string, bool> BuildProduct
      PasswordProtectionUIType ui_type,
      PasswordProtectionUIAction action) {
    std::map<std::string, bool> product_specific_data;
@@ -2863,7 +2957,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    product_specific_data["Is page info UI"] = false;
    product_specific_data["Is modal dialog UI"] = false;
    product_specific_data["Is interstitial UI"] = false;
-@@ -439,31 +429,12 @@ void TrustSafetySentimentService::Finish
+@@ -443,31 +433,12 @@ void TrustSafetySentimentService::Finish
  void TrustSafetySentimentService::InteractedWithSafeBrowsingInterstitial(
      bool did_proceed,
      safe_browsing::SBThreatType threat_type) {
@@ -2881,7 +2975,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -      threat_type == safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_UNWANTED;
 -  product_specific_data["Threat is billing"] =
 -      threat_type == safe_browsing::SBThreatType::SB_THREAT_TYPE_BILLING;
--  DCHECK(!IsOtherSBInterstitialCategory(threat_type));
+-  CHECK(!IsOtherSBInterstitialCategory(threat_type), base::NotFatalUntil::M162);
 -  TriggerOccurred(FeatureArea::kSafeBrowsingInterstitial,
 -                  product_specific_data);
  }
@@ -2964,15 +3058,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  // static
 --- a/chrome/browser/ui/safety_hub/menu_notification_service.cc
 +++ b/chrome/browser/ui/safety_hub/menu_notification_service.cc
-@@ -21,7 +21,6 @@
+@@ -19,7 +19,6 @@
+ #include "chrome/browser/ui/safety_hub/safety_hub_result.h"
  #include "chrome/browser/ui/safety_hub/safety_hub_service.h"
- #include "chrome/common/chrome_features.h"
  #include "components/prefs/pref_service.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  
  #if BUILDFLAG(IS_ANDROID)
  #include "chrome/browser/ui/safety_hub/password_status_check_result_android.h"
-@@ -144,14 +143,6 @@ SafetyHubMenuNotificationService::Safety
+@@ -122,14 +121,6 @@ SafetyHubMenuNotificationService::Safety
        stored_notifications);
  #endif  // !BUILDFLAG(IS_ANDROID)
  
@@ -3073,7 +3167,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
-@@ -451,21 +450,11 @@ void SigninViewController::SignoutOrReau
+@@ -469,21 +468,11 @@ void SigninViewController::SignoutOrReau
      signin_metrics::ProfileSignout profile_signout_source,
      signin_metrics::SourceForRefreshTokenOperation token_signout_source) {
    CHECK(profile_->IsRegularProfile());
@@ -3097,7 +3191,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        .Run(absl::flat_hash_map<syncer::DataType, size_t>());
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -133,7 +133,6 @@
+@@ -138,7 +138,6 @@
  #include "components/saved_tab_groups/public/features.h"
  #include "components/send_tab_to_self/features.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -3105,18 +3199,18 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/skills/features.h"
-@@ -261,6 +260,7 @@ const gfx::VectorIcon& GetSendTabToSelfI
- 
+@@ -279,6 +278,7 @@ const gfx::VectorIcon& GetSendTabToSelfI
+ }
  
  #if !BUILDFLAG(IS_CHROMEOS)
 +[[maybe_unused]]
  std::u16string GetSyncSectionTitle(Profile* profile,
                                     signin::IdentityManager* identity_manager) {
    const AccountInfo account = GetAccountInfoFromProfile(profile);
-@@ -291,123 +291,7 @@ struct SigninSectionInfo {
+@@ -308,123 +308,7 @@ struct SigninSectionInfo {
+ 
  SigninSectionInfo ComputeSigninSectionInfo(Profile* profile) {
    SigninSectionInfo info;
-   // TODO(crbug.com/440342282): Support personalized signin button.
 -  if (!CanOfferSignin(profile, GaiaId(), /*email=*/std::string(),
 -                      /*allow_account_from_other_profile=*/true)
 -           .IsOk()) {
@@ -3237,7 +3331,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  class ProfileSubMenuModel : public ui::SimpleMenuModel,
-@@ -649,22 +533,7 @@ int ProfileSubMenuModel::GetAndIncrement
+@@ -666,22 +550,7 @@ int ProfileSubMenuModel::GetAndIncrement
  }
  
  bool ProfileSubMenuModel::BuildSigninSection(const SigninSectionInfo& info) {
@@ -3260,17 +3354,40 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void ProfileSubMenuModel::BuildGuestProfileRow(Profile* profile) {
+--- a/chrome/browser/ui/toolbar/avatar_toolbar_iph_controller.cc
++++ b/chrome/browser/ui/toolbar/avatar_toolbar_iph_controller.cc
+@@ -25,7 +25,6 @@
+ #include "components/password_manager/content/common/web_ui_constants.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/signin/public/base/consent_level.h"
+-#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/signin/public/identity_manager/identity_manager.h"
+ #include "components/sync/base/features.h"
+ #include "components/user_education/common/feature_promo/feature_promo_controller.h"
+@@ -211,12 +210,6 @@ void AvatarToolbarIphController::MaybeSh
+   PrefService* prefs = profile_->GetPrefs();
+   CHECK(prefs);
+ 
+-  // Users who sign in after the migration and users migrated from DICe will be
+-  // notified with other promos communicating sign-in benefits.
+-  if (prefs->GetBoolean(prefs::kPrimaryAccountSetAfterSigninMigration) ||
+-      prefs->GetBoolean(kDiceMigrationMigrated)) {
+-    return;
+-  }
+ 
+   if (show_new_signin && !show_legacy) {
+     user_education::UserEducationStorageService* storage_service = nullptr;
 --- a/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc
 +++ b/chrome/browser/ui/views/app_menu/action_app_menu_manager.cc
-@@ -87,7 +87,6 @@
+@@ -103,7 +103,6 @@
  #include "components/search/ntp_features.h"
  #include "components/send_tab_to_self/entry_point_display_reason.h"
  #include "components/send_tab_to_self/features.h"
 -#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/skills/features.h"
+ #include "components/sync/base/features.h"
  #include "components/user_education/common/tutorial/tutorial_description.h"
- #include "components/user_education/common/tutorial/tutorial_registry.h"
- #include "components/user_education/common/tutorial/tutorial_service.h"
-@@ -570,11 +569,6 @@ void ActionAppMenuManager::AddYourChrome
+@@ -712,11 +711,6 @@ void ActionAppMenuManager::AddYourChrome
  #if !BUILDFLAG(IS_CHROMEOS)
          std::u16string profile_name = GetProfileName(profile);
          std::optional<std::u16string> chip_text;
@@ -3284,7 +3401,7 @@ Reason: the BSD set changes lines this patch uses as context; the
              [this, profile](AppMenuBuilder& sub) {
 --- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
 +++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
-@@ -47,7 +47,6 @@ DEFINE_USER_DATA(DownloadToolbarUIContro
+@@ -44,7 +44,6 @@ DEFINE_USER_DATA(DownloadToolbarUIContro
  #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
  #include "components/feature_engagement/public/feature_constants.h"
  #include "components/safe_browsing/core/common/safe_browsing_policy_handler.h"
@@ -3294,7 +3411,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/browser_thread.h"
 --- a/chrome/browser/ui/views/profiles/avatar_toolbar_button_state_manager.cc
 +++ b/chrome/browser/ui/views/profiles/avatar_toolbar_button_state_manager.cc
-@@ -72,7 +72,6 @@
+@@ -67,7 +67,6 @@
  #include "components/prefs/pref_service.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -3302,22 +3419,9 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
-@@ -2710,12 +2709,6 @@ void AvatarToolbarButtonStateManager::Ma
-   PrefService* prefs = profile->GetPrefs();
-   CHECK(prefs);
- 
--  // Users who sign in after the migration and users migrated from DICe will be
--  // notified with other promos communicating sign-in benefits.
--  if (prefs->GetBoolean(prefs::kPrimaryAccountSetAfterSigninMigration) ||
--      prefs->GetBoolean(kDiceMigrationMigrated)) {
--    return;
--  }
- 
-   if (show_new_signin && !show_legacy) {
-     auto* const edu_service =
 --- a/chrome/browser/ui/views/profiles/profile_menu_view.cc
 +++ b/chrome/browser/ui/views/profiles/profile_menu_view.cc
-@@ -80,7 +80,6 @@
+@@ -79,7 +79,6 @@
  #include "components/signin/core/browser/account_preview_data_service.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -3325,7 +3429,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
-@@ -1045,9 +1044,7 @@ void ProfileMenuView::MaybeBuildChromeAc
+@@ -1027,9 +1026,7 @@ void ProfileMenuView::MaybeBuildChromeAc
    // Show the settings button when signed in to Chrome or to the web, or if
    // signin is disallowed.
    const bool should_show_settings_button =
@@ -3336,7 +3440,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    if (!should_show_settings_button) {
      return;
    }
-@@ -1073,27 +1070,6 @@ void ProfileMenuView::MaybeBuildChromeAc
+@@ -1055,27 +1052,6 @@ void ProfileMenuView::MaybeBuildChromeAc
  }
  
  void ProfileMenuView::MaybeBuildGoogleServicesSettingsButton() {
@@ -3366,7 +3470,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  void ProfileMenuView::MaybeBuildManageGoogleAccountButton() {
 --- a/chrome/browser/ui/views/profiles/profile_menu_view_browsertest.cc
 +++ b/chrome/browser/ui/views/profiles/profile_menu_view_browsertest.cc
-@@ -113,7 +113,6 @@
+@@ -114,7 +114,6 @@
  #include "components/signin/core/browser/test_account_preview_data_service.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -3431,7 +3535,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/browser/ui/views/toolbar/app_menu.cc
 +++ b/chrome/browser/ui/views/toolbar/app_menu.cc
-@@ -65,7 +65,6 @@
+@@ -66,7 +66,6 @@
  #include "chrome/grit/theme_resources.h"
  #include "components/prefs/pref_service.h"
  #include "components/saved_tab_groups/public/features.h"
@@ -3439,7 +3543,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/zoom/page_zoom.h"
  #include "components/zoom/zoom_controller.h"
-@@ -415,76 +414,6 @@ void AddSignedInChipToProfileMenuItem(
+@@ -419,76 +418,6 @@ void AddSignedInChipToProfileMenuItem(
      const int horizontal_padding,
      std::vector<base::CallbackListSubscription>&
          profile_menu_subscription_list) {
@@ -3526,18 +3630,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
  #include "components/user_education/common/ntp_promo/ntp_promo_specification.h"
-@@ -53,14 +52,7 @@ Profile* GetProfile(ContextPtr context)
+@@ -53,10 +52,7 @@ Profile* GetProfile(ContextPtr context)
  
  NtpPromoSpecification::Eligibility CheckExtensionsPromoEligibility(
      ContextPtr context) {
--  // TODO(webium): add user education context for WebUI browser.
--  if (!context) {
-     return NtpPromoSpecification::Eligibility::kIneligible;
--  }
 -  return extensions::util::AnyCurrentlyInstalledExtensionIsFromWebstore(
 -             GetProfile(context))
 -             ? NtpPromoSpecification::Eligibility::kCompleted
 -             : NtpPromoSpecification::Eligibility::kEligible;
++  return NtpPromoSpecification::Eligibility::kIneligible;
  }
  
  void InvokeExtensionsPromo(ContextPtr context) {
@@ -3594,7 +3695,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -
 -  std::optional<signin::AccountPreviewDataService::AccountPreviewPreference>
 -      preferred_account =
--          account_preview_data_service_->GetPreferredAccountForPromo();
+-          account_preview_data_service_->GetPreferredAccountForSignin();
 -  if (!preferred_account.has_value() ||
 -      preferred_account->gaia_id != account_info.GetGaiaId()) {
      return false;
@@ -3638,7 +3739,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/sync/base/data_type.h"
  #include "components/sync/service/sync_service.h"
-@@ -98,10 +97,6 @@ void BookmarksMessageHandler::OnJavascri
+@@ -97,10 +96,6 @@ void BookmarksMessageHandler::OnJavascri
        bookmarks::prefs::kEditBookmarksEnabled,
        base::BindRepeating(&BookmarksMessageHandler::UpdateCanEditBookmarks,
                            base::Unretained(this)));
@@ -3651,7 +3752,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    if (auto* identity_manager = IdentityManagerFactory::GetForProfile(profile)) {
 --- a/chrome/browser/ui/webui/browser_command/browser_command_handler.cc
 +++ b/chrome/browser/ui/webui/browser_command/browser_command_handler.cc
-@@ -46,7 +46,6 @@
+@@ -48,7 +48,6 @@
  #include "components/prefs/pref_service.h"
  #include "components/safe_browsing/content/browser/web_ui/safe_browsing_ui.h"
  #include "components/safe_browsing/core/common/safe_browsing_policy_handler.h"
@@ -3659,7 +3760,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/safe_browsing/core/common/safebrowsing_referral_methods.h"
  #include "components/saved_tab_groups/public/features.h"
  #include "components/split_tabs/split_tab_visual_data.h"
-@@ -97,19 +96,13 @@ void BrowserCommandHandler::CanExecuteCo
+@@ -99,19 +98,13 @@ void BrowserCommandHandler::CanExecuteCo
  
    bool can_execute = false;
    switch (static_cast<Command>(command_id)) {
@@ -3690,7 +3791,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/strings/grit/components_strings.h"
  #include "content/public/browser/web_ui_data_source.h"
  #include "ui/base/l10n/l10n_util.h"
-@@ -112,7 +111,7 @@ content::WebUIDataSource* HistoryUtil::P
+@@ -110,7 +109,7 @@ content::WebUIDataSource* HistoryUtil::P
  
    source->AddBoolean("isGuestSession", profile->IsGuestSession());
    source->AddBoolean("isSignInAllowed",
@@ -3711,7 +3812,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/browser_thread.h"
 --- a/chrome/browser/ui/webui/history/browsing_history_handler.cc
 +++ b/chrome/browser/ui/webui/history/browsing_history_handler.cc
-@@ -63,7 +63,6 @@
+@@ -67,7 +67,6 @@
  #include "components/keyed_service/core/service_access_type.h"
  #include "components/prefs/pref_service.h"
  #include "components/query_parser/snippet.h"
@@ -3721,7 +3822,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/identity_manager.h"
 --- a/chrome/browser/ui/webui/management/management_ui_handler.cc
 +++ b/chrome/browser/ui/webui/management/management_ui_handler.cc
-@@ -49,7 +49,6 @@
+@@ -50,7 +50,6 @@
  #include "components/policy/core/common/management/management_service.h"
  #include "components/policy/core/common/policy_pref_names.h"
  #include "components/prefs/pref_service.h"
@@ -3731,7 +3832,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/supervised_user/core/common/pref_names.h"
 --- a/chrome/browser/ui/webui/policy/policy_ui_handler.cc
 +++ b/chrome/browser/ui/webui/policy/policy_ui_handler.cc
-@@ -83,7 +83,6 @@
+@@ -84,7 +84,6 @@
  #include "components/policy/proto/device_management_backend.pb.h"
  #include "components/prefs/pref_change_registrar.h"
  #include "components/prefs/pref_service.h"
@@ -3739,7 +3840,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/strings/grit/components_strings.h"
  #include "content/public/browser/browser_task_traits.h"
-@@ -367,13 +366,6 @@ void PolicyUIHandler::SetLocalTestPolici
+@@ -366,13 +365,6 @@ void PolicyUIHandler::SetLocalTestPolici
                ->local_test_policy_provider());
    CHECK(local_test_provider);
  
@@ -3753,7 +3854,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
    profile_->GetProfilePolicyConnector()->UseLocalTestPolicyProvider();
  
-@@ -389,13 +381,6 @@ void PolicyUIHandler::RevertLocalTestPol
+@@ -388,13 +380,6 @@ void PolicyUIHandler::RevertLocalTestPol
    if (!PolicyUI::ShouldLoadTestPage(&profile_.get())) {
      return;
    }
@@ -3779,7 +3880,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/user_prefs/user_prefs.h"
 --- a/chrome/browser/ui/webui/settings/people_handler.cc
 +++ b/chrome/browser/ui/webui/settings/people_handler.cc
-@@ -58,7 +58,6 @@
+@@ -56,7 +56,6 @@
  #include "components/signin/core/browser/signin_error_controller.h"
  #include "components/signin/public/base/consent_level.h"
  #include "components/signin/public/base/signin_metrics.h"
@@ -3787,7 +3888,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
-@@ -448,10 +447,6 @@ void PeopleHandler::OnJavascriptAllowed(
+@@ -445,10 +444,6 @@ void PeopleHandler::OnJavascriptAllowed(
    PrefService* prefs = profile_->GetPrefs();
    profile_pref_registrar_ = std::make_unique<PrefChangeRegistrar>();
    profile_pref_registrar_->Init(prefs);
@@ -3800,7 +3901,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        *profile_pref_registrar_,
 --- a/chrome/browser/ui/webui/settings/safety_hub_handler.cc
 +++ b/chrome/browser/ui/webui/settings/safety_hub_handler.cc
-@@ -51,7 +51,6 @@
+@@ -49,7 +49,6 @@
  #include "components/password_manager/core/common/password_manager_pref_names.h"
  #include "components/permissions/constants.h"
  #include "components/safe_browsing/core/common/features.h"
@@ -3810,7 +3911,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/site_engagement/content/site_engagement_service.h"
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -104,7 +104,6 @@
+@@ -101,7 +101,6 @@
  #include "components/regional_capabilities/regional_capabilities_service.h"
  #include "components/safe_browsing/core/common/features.h"
  #include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
@@ -3818,7 +3919,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/saved_tab_groups/public/features.h"
  #include "components/search/ntp_features.h"
  #include "components/signin/core/browser/account_preview_data_service.h"
-@@ -4344,11 +4343,6 @@ void AddSiteSettingsStrings(content::Web
+@@ -4249,11 +4248,6 @@ void AddSiteSettingsStrings(content::Web
    html_source->AddLocalizedStrings(kSensorsLocalizedStrings);
  
    html_source->AddBoolean(
@@ -3832,15 +3933,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/browser/ui/webui/settings/settings_ui.cc
 +++ b/chrome/browser/ui/webui/settings/settings_ui.cc
-@@ -132,7 +132,6 @@
- #include "components/safe_browsing/core/common/features.h"
+@@ -140,7 +140,6 @@
+ #include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
  #include "components/search_engines/search_engines_switches.h"
  #include "components/search_engines/template_url_service.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/skills/features.h"
  #include "components/strings/grit/components_strings.h"
-@@ -310,9 +309,7 @@ SettingsUI::SettingsUI(content::WebUI* w
+@@ -344,9 +343,7 @@ SettingsUI::SettingsUI(content::WebUI* w
    AddSettingsPageUIHandler(std::make_unique<MacSystemSettingsHandler>());
  #endif
  
@@ -3861,8 +3962,11 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "content/public/browser/storage_partition.h"
  #include "content/public/browser/web_contents.h"
  #include "content/public/browser/web_ui.h"
-@@ -138,8 +137,6 @@ void InlineLoginHandler::ContinueHandleI
-   Profile* profile = Profile::FromWebUI(web_ui());
+@@ -135,11 +134,8 @@ void InlineLoginHandler::ContinueHandleI
+     params.Set("isLoginPrimaryAccount", true);
+   }
+ 
+-  Profile* profile = Profile::FromWebUI(web_ui());
    std::string default_email;
    if (reason == signin_metrics::Reason::kSigninPrimaryAccount) {
 -    default_email = profile->GetPrefs()->GetString(
@@ -3879,8 +3983,8 @@ Reason: the BSD set changes lines this patch uses as context; the
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/signin/public/identity_manager/signin_constants.h"
- #include "components/strings/grit/components_strings.h"
-@@ -575,23 +574,6 @@ base::DictValue ManagedUserProfileNotice
+ #include "content/public/browser/web_contents.h"
+@@ -559,23 +558,6 @@ base::DictValue ManagedUserProfileNotice
        dict.Set("email", base::UTF16ToUTF8(email_));
        dict.Set("accountName", account_info.GetFullName().value_or(""));
  
@@ -3914,7 +4018,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
  #include "components/signin/public/identity_manager/tribool.h"
-@@ -413,8 +412,7 @@ ManagedUserProfileNoticeUI::ManagedUserP
+@@ -422,8 +421,7 @@ ManagedUserProfileNoticeUI::ManagedUserP
    // Change the text so that the "(Recommended)" label is not shown when the
    // admin has set merging data as the default option.
    const bool profile_separation_data_migration_settings_optout =
@@ -4051,7 +4155,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  bool IsCrossAccountError(Profile* profile, const GaiaId& gaia_id) {
-   DCHECK(!gaia_id.empty());
+   CHECK(!gaia_id.empty(), base::NotFatalUntil::M162);
 -  const GaiaId last_gaia_id(
 -      profile->GetPrefs()->GetString(prefs::kGoogleServicesLastSyncingGaiaId));
 -  return !last_gaia_id.empty() && gaia_id != last_gaia_id;
@@ -4067,73 +4171,6 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/strings/grit/components_strings.h"
  #include "components/sync/base/features.h"
  #include "components/sync_bookmarks/constants.h"
---- a/chrome/browser/ui/webui/signin/turn_sync_on_helper.cc
-+++ b/chrome/browser/ui/webui/signin/turn_sync_on_helper.cc
-@@ -47,7 +47,6 @@
- #include "components/prefs/pref_service.h"
- #include "components/signin/core/browser/account_reconcilor.h"
- #include "components/signin/public/base/signin_metrics.h"
--#include "components/signin/public/base/signin_pref_names.h"
- #include "components/signin/public/base/signin_switches.h"
- #include "components/signin/public/identity_manager/account_managed_status_finder.h"
- #include "components/signin/public/identity_manager/accounts_mutator.h"
-@@ -251,8 +250,7 @@ void TurnSyncOnHelper::TurnSyncOnInterna
-   // confirmation dialog before starting sync.
-   // TODO(skym): Warn for high risk upgrade scenario
-   // (https://crbug.com/40450589).
--  std::string last_email = profile_->GetPrefs()->GetString(
--      prefs::kGoogleServicesLastSyncingUsername);
-+  std::string last_email;
-   delegate_->ShowMergeSyncDataConfirmation(
-       last_email, std::string(account_info_.GetEmail()),
-       base::BindOnce(&TurnSyncOnHelper::OnMergeAccountConfirmation,
---- a/chrome/browser/ui/webui/signin/turn_sync_on_helper_delegate_impl.cc
-+++ b/chrome/browser/ui/webui/signin/turn_sync_on_helper_delegate_impl.cc
-@@ -39,7 +39,6 @@
- #include "components/policy/core/browser/signin/user_cloud_signin_restriction_policy_fetcher.h"
- #include "components/policy/core/common/policy_utils.h"
- #include "components/prefs/pref_service.h"
--#include "components/signin/public/base/signin_pref_names.h"
- #include "google_apis/gaia/gaia_auth_util.h"
- #include "services/network/public/cpp/shared_url_loader_factory.h"
- #include "third_party/skia/include/core/SkColor.h"
-@@ -249,26 +248,6 @@ void TurnSyncOnHelperDelegateImpl::OnPro
-     return;
-   }
- 
--  if (prompt_for_new_profile) {
--    account_level_signin_restriction_policy_fetcher_
--        ->GetManagedAccountsSigninRestriction(
--            IdentityManagerFactory::GetForProfile(browser_->GetProfile()),
--            account_info.GetAccountId(),
--            base::BindOnce(&TurnSyncOnHelperDelegateImpl::
--                               OnProfileSigninRestrictionsFetched,
--                           weak_ptr_factory_.GetWeakPtr(), account_info,
--                           std::move(callback)),
--            policy::utils::IsPolicyTestingEnabled(
--                browser_->GetProfile()->GetPrefs(), chrome::GetChannel())
--                ? browser_->GetProfile()
--                      ->GetPrefs()
--                      ->GetDefaultPrefValue(
--                          prefs::
--                              kUserCloudSigninPolicyResponseFromPolicyTestPage)
--                      ->GetString()
--                : std::string());
--    return;
--  }
- 
-   SigninViewController::From(browser_)->ShowModalManagedUserNoticeDialog(
-       std::make_unique<signin::EnterpriseProfileCreationDialogParams>(
---- a/chrome/browser/ui/webui/signin/turn_sync_on_helper_unittest.cc
-+++ b/chrome/browser/ui/webui/signin/turn_sync_on_helper_unittest.cc
-@@ -55,7 +55,6 @@
- #include "components/search_engines/template_url_service.h"
- #include "components/signin/public/base/consent_level.h"
- #include "components/signin/public/base/signin_metrics.h"
--#include "components/signin/public/base/signin_pref_names.h"
- #include "components/signin/public/base/signin_switches.h"
- #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
- #include "components/signin/public/identity_manager/identity_manager.h"
 --- a/chrome/browser/unified_consent/unified_consent_service_factory.cc
 +++ b/chrome/browser/unified_consent/unified_consent_service_factory.cc
 @@ -13,7 +13,6 @@
@@ -4174,7 +4211,7 @@ Reason: the BSD set changes lines this patch uses as context; the
              "value": ["searchSuggestEnabled", {"type":"boolean"}],
 --- a/components/autofill/core/browser/data_manager/addresses/address_data_manager.cc
 +++ b/components/autofill/core/browser/data_manager/addresses/address_data_manager.cc
-@@ -331,13 +331,7 @@ void AddressDataManager::RemoveLocalProf
+@@ -330,13 +330,7 @@ void AddressDataManager::RemoveLocalProf
  }
  
  bool AddressDataManager::IsEligibleForAddressAccountStorage() const {
@@ -4467,7 +4504,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/access_token_fetcher.h"
  #include "components/signin/public/identity_manager/access_token_info.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
-@@ -226,14 +225,7 @@ bool LeakDetectionCheck::CanStartLeakChe
+@@ -225,14 +224,7 @@ bool LeakDetectionCheck::CanStartLeakChe
      const PrefService& prefs,
      const GURL& form_url,
      std::unique_ptr<autofill::SavePasswordProgressLogger> logger) {
@@ -4574,7 +4611,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  bool HasChosenToSyncPasswords(const syncer::SyncService* sync_service) {
 --- a/components/password_manager/core/browser/store_metrics_reporter.cc
 +++ b/components/password_manager/core/browser/store_metrics_reporter.cc
-@@ -32,7 +32,6 @@
+@@ -34,7 +34,6 @@
  #include "components/password_manager/core/common/password_manager_pref_names.h"
  #include "components/prefs/pref_service.h"
  #include "components/safe_browsing/core/common/features.h"
@@ -4582,7 +4619,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "google_apis/gaia/gaia_auth_util.h"
  #include "google_apis/gaia/gaia_urls.h"
  
-@@ -751,7 +750,7 @@ StoreMetricsReporter::StoreMetricsReport
+@@ -760,7 +759,7 @@ StoreMetricsReporter::StoreMetricsReport
    is_account_storage_active_ =
        features_util::IsAccountStorageActive(sync_service);
  
@@ -4690,7 +4727,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/safe_browsing/core/common/utils.h"
  #include "components/sessions/content/session_tab_helper.h"
  #include "content/public/browser/browser_context.h"
-@@ -376,7 +375,7 @@ GURL SafeBrowsingNavigationObserverManag
+@@ -402,7 +401,7 @@ GURL SafeBrowsingNavigationObserverManag
  bool SafeBrowsingNavigationObserverManager::IsEnabledAndReady(
      PrefService* prefs,
      bool has_safe_browsing_service) {
@@ -4701,14 +4738,14 @@ Reason: the BSD set changes lines this patch uses as context; the
  // static
 --- a/components/safe_browsing/content/browser/triggers/suspicious_site_trigger_unittest.cc
 +++ b/components/safe_browsing/content/browser/triggers/suspicious_site_trigger_unittest.cc
-@@ -12,7 +12,6 @@
+@@ -13,7 +13,6 @@
  #include "build/build_config.h"
  #include "components/prefs/testing_pref_service.h"
  #include "components/safe_browsing/content/browser/triggers/mock_trigger_manager.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/tabs/public/mock_tab_interface.h"
  #include "content/public/test/browser_task_environment.h"
  #include "content/public/test/navigation_simulator.h"
- #include "content/public/test/test_renderer_host.h"
 --- a/components/safe_browsing/content/browser/triggers/trigger_manager.cc
 +++ b/components/safe_browsing/content/browser/triggers/trigger_manager.cc
 @@ -13,7 +13,6 @@
@@ -4787,10 +4824,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/security_interstitials/core/unsafe_resource.h"
 --- a/components/safe_browsing/content/browser/ui_manager_unittest.cc
 +++ b/components/safe_browsing/content/browser/ui_manager_unittest.cc
-@@ -17,7 +17,6 @@
- #include "components/safe_browsing/content/browser/safe_browsing_controller_client.h"
+@@ -21,7 +21,6 @@
  #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
  #include "components/safe_browsing/core/browser/db/util.h"
+ #include "components/safe_browsing/core/common/features.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  #include "components/security_interstitials/content/security_interstitial_controller_client.h"
  #include "components/security_interstitials/content/settings_page_helper.h"
@@ -4825,7 +4862,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        list_infos_(GetListInfos()),
        task_runner_(task_runner_for_tests
                         ? task_runner_for_tests
-@@ -1512,8 +1509,7 @@ void SBLocalDatabaseManager::SetupUpdate
+@@ -1513,8 +1510,7 @@ void SBLocalDatabaseManager::SetupUpdate
          base::BindRepeating(&SBLocalDatabaseManager::V4UpdateRequestCompleted,
                              weak_factory_.GetWeakPtr());
      update_protocol_manager_ = std::make_unique<V4UpdateProtocolManager>(
@@ -4855,7 +4892,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
        scoped_refptr<base::SequencedTaskRunner> io_task_runner,
        scoped_refptr<base::SequencedTaskRunner> task_runner_for_tests);
-@@ -467,10 +465,6 @@ class SBLocalDatabaseManager : public Sa
+@@ -468,10 +466,6 @@ class SBLocalDatabaseManager : public Sa
    // ready to process next update.
    DatabaseUpdatedCallback db_updated_callback_;
  
@@ -4868,7 +4905,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    // information in the full hash request.
 --- a/components/safe_browsing/core/browser/db/sb_protocol_manager_util.cc
 +++ b/components/safe_browsing/core/browser/db/sb_protocol_manager_util.cc
-@@ -182,7 +182,6 @@ const char* GetSbV5UrlPrefix() {
+@@ -191,7 +191,6 @@ const char* GetSbV5UrlPrefix() {
  
  std::string GetReportUrl(const SBProtocolConfig& config,
                           const std::string& method,
@@ -4876,7 +4913,7 @@ Reason: the BSD set changes lines this patch uses as context; the
                           const bool is_enhanced_protection) {
    std::string url = base::StringPrintf(
        "%s/%s?client=%s&appver=%s&pver=4.0", kSbReportsURLPrefix, method.c_str(),
-@@ -192,10 +191,6 @@ std::string GetReportUrl(const SBProtoco
+@@ -201,10 +200,6 @@ std::string GetReportUrl(const SBProtoco
      base::StringAppendF(&url, "&key=%s",
                          base::EscapeQueryParamValue(api_key, true).c_str());
    }
@@ -5570,7 +5607,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  void SafeBrowsingUIHandler::GetCookie(const base::ListValue& args) {
 --- a/components/safe_browsing/core/common/BUILD.gn
 +++ b/components/safe_browsing/core/common/BUILD.gn
-@@ -5,22 +5,8 @@
+@@ -5,21 +5,8 @@
  import("//components/safe_browsing/buildflags.gni")
  import("//mojo/public/tools/bindings/mojom.gni")
  
@@ -5580,10 +5617,9 @@ Reason: the BSD set changes lines this patch uses as context; the
 -    "safe_browsing_prefs.h",
 -  ]
 -
--  configs += [ "//build/config/compiler:wexit_time_destructors" ]
--
 -  deps = [
 -    ":features",
+-    ":switches",
 -    "//components/pref_registry",
 -    "//components/prefs",
 -    "//net",
@@ -5605,18 +5641,20 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/safe_browsing/core/common/utils.h"
  #include "components/variations/pref_names.h"
  #include "components/variations/service/variations_service.h"
-@@ -130,71 +129,13 @@ HashRealTimeSelection DetermineHashRealT
+@@ -130,73 +129,13 @@ HashRealTimeSelection DetermineHashRealT
      std::optional<std::string> latest_country,
      bool log_usage_histograms,
      bool are_background_lookups_allowed) {
 -  // All prefs used in this method must match the ones returned by
 -  // |GetHashRealTimeSelectionConfiguringPrefs| so that consumers listening for
 -  // changes can receive them correctly.
+-  // Check feature flag after ESB check so that the Finch experiment
+-  // groups only include clients that can send sample pings.
 -  bool only_background_lookup_eligible =
--      base::FeatureList::IsEnabled(kHashPrefixRealTimeLookupsSamplePing) &&
 -      safe_browsing::GetSafeBrowsingState(*prefs) ==
 -          SafeBrowsingState::ENHANCED_PROTECTION &&
--      are_background_lookups_allowed;
+-      are_background_lookups_allowed &&
+-      base::FeatureList::IsEnabled(kHashPrefixRealTimeLookupsSamplePing);
 -
 -  struct Requirement {
 -    std::string failed_requirement_histogram_suffix;
@@ -5918,7 +5956,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    // Link to the help center.
 --- a/components/send_tab_to_self/entry_point_display_reason.cc
 +++ b/components/send_tab_to_self/entry_point_display_reason.cc
-@@ -11,7 +11,6 @@
+@@ -10,7 +10,6 @@
  #include "components/send_tab_to_self/send_tab_to_self_model.h"
  #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
  #include "components/signin/public/base/signin_buildflags.h"
@@ -5926,10 +5964,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/sync/service/sync_service.h"
  #include "url/gurl.h"
-@@ -22,18 +21,7 @@ namespace {
- 
- bool IsSigninPossible(syncer::SyncService* sync_service,
-                       PrefService* pref_service) {
+@@ -27,18 +26,7 @@ bool IsSigninPossible(syncer::SyncServic
+   // Guest Sessions and kiosk sessions) cannot sign in via a browser promo.
+   return false;
+ #else
 -  const bool signin_allowed = pref_service->GetBoolean(prefs::kSigninAllowed);
 -  if (!signin_allowed) {
      return false;
@@ -5942,9 +5980,9 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
 -
 -  return true;
+ #endif  // BUILDFLAG(IS_CHROMEOS)
  }
  
- bool ShouldOfferSignin(syncer::SyncService* sync_service,
 --- a/components/signin/core/browser/BUILD.gn
 +++ b/components/signin/core/browser/BUILD.gn
 @@ -25,8 +25,6 @@ static_library("browser") {
@@ -6056,7 +6094,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  namespace signin {
  
-@@ -23,22 +22,6 @@ int SyncDataQuartileToValue(SyncDataQuar
+@@ -23,23 +22,6 @@ int SyncDataQuartileToValue(SyncDataQuar
  // static
  void AccountPreviewDataService::RegisterProfilePrefs(
      PrefRegistrySimple* registry) {
@@ -6064,6 +6102,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  registry->RegisterTimePref(prefs::kAccountPreviewDataLastUpdatePref,
 -                             base::Time());
 -  registry->RegisterDictionaryPref(prefs::kAccountPreviewPreference);
+-  registry->RegisterDictionaryPref(prefs::kAccountPreviewSwitchingPreference);
 -  registry->RegisterIntegerPref(prefs::kAccountPreviewNonPeriodicFetchCountPref,
 -                                0);
 -  registry->RegisterTimePref(prefs::kAccountPreviewDataLast429TimePref,
@@ -6081,15 +6120,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  }  // namespace signin
 --- a/components/signin/core/browser/account_preview_data_service_impl.cc
 +++ b/components/signin/core/browser/account_preview_data_service_impl.cc
-@@ -20,7 +20,6 @@
- #include "components/signin/core/browser/account_preview_heuristic.h"
+@@ -24,7 +24,6 @@
  #include "components/signin/core/browser/account_preview_metrics_recorder.h"
  #include "components/signin/public/base/persistent_repeating_timer.h"
+ #include "components/signin/public/base/signin_client.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
-@@ -757,9 +756,6 @@ void AccountPreviewDataServiceImpl::Writ
+@@ -991,9 +990,6 @@ void AccountPreviewDataServiceImpl::Writ
  }
  
  void AccountPreviewDataServiceImpl::ResetTimer() {
@@ -6099,7 +6138,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void AccountPreviewDataServiceImpl::OnSigninAllowedPrefChanged() {
-@@ -789,14 +785,6 @@ void AccountPreviewDataServiceImpl::OnSi
+@@ -1023,14 +1019,6 @@ void AccountPreviewDataServiceImpl::OnSi
  }
  
  void AccountPreviewDataServiceImpl::CreateAndStartRepeatingTimer() {
@@ -6116,15 +6155,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  void AccountPreviewDataServiceImpl::NotifyBatchBarrierOnFetchCompleted(
 --- a/components/signin/core/browser/account_preview_metrics_recorder.cc
 +++ b/components/signin/core/browser/account_preview_metrics_recorder.cc
-@@ -18,7 +18,6 @@
- #include "components/signin/core/browser/account_metrics_id_allocator.h"
+@@ -20,7 +20,6 @@
  #include "components/signin/core/browser/account_preview_data.h"
  #include "components/signin/core/browser/account_preview_heuristic.h"
+ #include "components/signin/public/base/signin_buildflags.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_prefs.h"
+ #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/identity_manager.h"
- #include "components/sync/base/data_type.h"
-@@ -148,100 +147,10 @@ void AccountPreviewMetricsRecorder::Reco
+@@ -168,100 +167,10 @@ void AccountPreviewMetricsRecorder::Reco
  void AccountPreviewMetricsRecorder::RecordSelectionHeuristicResult(
      base::span<const AccountPreviewHeuristicContext> accounts,
      const AccountPreviewSelectionResult& selection_result) {
@@ -6218,7 +6257,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
 -
 -  profile_metrics_service_->UmaHistogramEnumeration(
--      "Signin.SwitchingHeuristic.WouldShowPromo", switching_result.outcome);
+-      "Signin.SwitchingHeuristic.WouldShowPromo2", switching_result.outcome);
 -
 -  pref_service_->SetTime(
 -      prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref, now);
@@ -6265,7 +6304,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_prefs.h"
  #include "components/signin/public/identity_manager/account_info.h"
  #include "components/signin/public/identity_manager/tribool.h"
-@@ -487,41 +486,12 @@ void SigninMetricsService::OnRefreshToke
+@@ -486,38 +485,12 @@ void SigninMetricsService::OnRefreshToke
  void SigninMetricsService::MaybeRecordMetricsForPromoShowCountAtSignin(
      const CoreAccountInfo& account_info,
      signin_metrics::AccessPoint access_point) {
@@ -6279,8 +6318,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -              ? SigninPrefs(pref_service_.get())
 -                    .GetAddressSigninPromoImpressionCount(account_info.gaia)
 -              : pref_service_->GetInteger(
--                    prefs::
--                        kAddressSignInPromoShownCountPerProfileForLimitsExperiment),
+-                    prefs::kAddressSignInPromoShownCountPerProfile),
 -          /*min=*/1, /*exclusive_max=*/10, /*buckets=*/10);
        break;
      case signin_metrics::AccessPoint::kPasswordBubble:
@@ -6290,8 +6328,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -              ? SigninPrefs(pref_service_.get())
 -                    .GetPasswordSigninPromoImpressionCount(account_info.gaia)
 -              : pref_service_->GetInteger(
--                    prefs::
--                        kPasswordSignInPromoShownCountPerProfileForLimitsExperiment),
+-                    prefs::kPasswordSignInPromoShownCountPerProfile),
 -          /*min=*/1, /*exclusive_max=*/10, /*buckets=*/10);
        break;
      case signin_metrics::AccessPoint::kBookmarkBubble:
@@ -6301,8 +6338,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -              ? SigninPrefs(pref_service_.get())
 -                    .GetBookmarkSigninPromoImpressionCount(account_info.gaia)
 -              : pref_service_->GetInteger(
--                    prefs::
--                        kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment),
+-                    prefs::kBookmarkSignInPromoShownCountPerProfile),
 -          /*min=*/1, /*exclusive_max=*/10, /*buckets=*/10);
        break;
      case signin_metrics::AccessPoint::kChromeSigninInterceptBubble: {
@@ -6337,7 +6373,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  std::vector<AccountInfo> AccountTrackerService::GetAccounts() const {
-@@ -545,14 +540,12 @@ AccountTrackerService::ComputeNewMigrati
+@@ -530,14 +525,12 @@ AccountTrackerService::ComputeNewMigrati
  void AccountTrackerService::SetMigrationState(AccountIdMigrationState state) {
    DCHECK(state != MIGRATION_DONE || AreAllAccountsMigrated())
        << "state: " << state << ", accounts = " << AccountsToString(accounts_);
@@ -6353,7 +6389,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
-@@ -632,28 +625,6 @@ void AccountTrackerService::OnAccountIma
+@@ -617,28 +610,6 @@ void AccountTrackerService::OnAccountIma
      const CoreAccountId& account_id,
      const std::string& image_url_with_size,
      bool success) {
@@ -6382,7 +6418,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void AccountTrackerService::RemoveAccountImageFromDisk(
-@@ -666,157 +637,17 @@ void AccountTrackerService::RemoveAccoun
+@@ -651,157 +622,17 @@ void AccountTrackerService::RemoveAccoun
  }
  
  void AccountTrackerService::LoadFromPrefs() {
@@ -6539,8 +6575,8 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  dict->Merge(signin::SerializeAccountInfo(account_info));
  }
  
- void AccountTrackerService::RemoveFromPrefs(
-@@ -825,15 +656,6 @@ void AccountTrackerService::RemoveFromPr
+ void AccountTrackerService::SaveToPrefsAndMaybeNotifyAccountUpdated(
+@@ -818,15 +649,6 @@ void AccountTrackerService::RemoveFromPr
      return;
    }
  
@@ -6576,7 +6612,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
  #include "components/signin/public/identity_manager/set_accounts_in_cookie_result.h"
-@@ -435,20 +434,7 @@ GaiaCookieManagerService::GaiaCookieMana
+@@ -437,20 +436,7 @@ GaiaCookieManagerService::GaiaCookieMana
        listAccountsUnexpectedServerResponseRetried_(false),
        external_cc_result_fetched_(false),
        list_accounts_stale_(true) {
@@ -6597,7 +6633,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  GaiaCookieManagerService::~GaiaCookieManagerService() {
-@@ -459,8 +445,6 @@ GaiaCookieManagerService::~GaiaCookieMan
+@@ -461,8 +447,6 @@ GaiaCookieManagerService::~GaiaCookieMan
  
  // static
  void GaiaCookieManagerService::RegisterPrefs(PrefRegistrySimple* registry) {
@@ -6606,8 +6642,8 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void GaiaCookieManagerService::InitCookieListener() {
-@@ -697,8 +681,6 @@ void GaiaCookieManagerService::OnListAcc
-   bool parse_success = gaia::ParseBinaryListAccountsData(data, &accounts_);
+@@ -700,8 +684,6 @@ void GaiaCookieManagerService::OnListAcc
+   bool parse_success = gaia::ParseBinaryListAccountsData(data, &accounts);
    if (!parse_success) {
      accounts_.clear();
 -    signin_client_->GetPrefs()->ClearPref(
@@ -6615,15 +6651,24 @@ Reason: the BSD set changes lines this patch uses as context; the
      GoogleServiceAuthError error =
          GoogleServiceAuthError::FromUnexpectedServiceResponse(
              "Error parsing ListAccounts response");
-@@ -706,8 +688,6 @@ void GaiaCookieManagerService::OnListAcc
+@@ -709,8 +691,6 @@ void GaiaCookieManagerService::OnListAcc
      return;
    }
  
 -  signin_client_->GetPrefs()->SetString(
 -      prefs::kGaiaCookieLastListAccountsBinaryData, data);
    RecordListAccountsFailure(GoogleServiceAuthError::NONE);
- 
-   InitializeListedAccountsIds();
+   list_accounts_skipped_ = false;
+   HandleListAccountsSuccess(std::move(accounts));
+@@ -906,8 +886,6 @@ void GaiaCookieManagerService::OnGaiaCoo
+   }
+   // Without Gaia cookies, /ListAccounts returns no accounts.
+   fetcher_backoff_.InformOfRequest(true);
+-  signin_client_->GetPrefs()->ClearPref(
+-      prefs::kGaiaCookieLastListAccountsBinaryData);
+   list_accounts_skipped_ = true;
+   HandleListAccountsSuccess(/*accounts=*/{});
+ }
 --- a/components/signin/internal/identity_manager/gaia_cookie_manager_service_unittest.cc
 +++ b/components/signin/internal/identity_manager/gaia_cookie_manager_service_unittest.cc
 @@ -25,7 +25,6 @@
@@ -7014,7 +7059,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  void PrimaryAccountManager::UpdatePrimaryAccountInfo() {
-@@ -778,103 +509,6 @@ PrimaryAccountChangeEvent::State Primary
+@@ -806,103 +537,6 @@ PrimaryAccountChangeEvent::State Primary
  void PrimaryAccountManager::SetExplicitBrowserSigninPrefs(
      const PrimaryAccountChangeEvent& event_details,
      ScopedPrefCommit& scoped_pref_commit) {
@@ -7168,7 +7213,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  ProfileOAuth2TokenServiceDelegate* ProfileOAuth2TokenService::GetDelegate() {
 --- a/components/signin/internal/identity_manager/profile_oauth2_token_service_delegate_chromeos_unittest.cc
 +++ b/components/signin/internal/identity_manager/profile_oauth2_token_service_delegate_chromeos_unittest.cc
-@@ -29,7 +29,6 @@
+@@ -30,7 +30,6 @@
  #include "components/signin/internal/identity_manager/account_tracker_service.h"
  #include "components/signin/internal/identity_manager/mock_profile_oauth2_token_service_observer.h"
  #include "components/signin/internal/identity_manager/profile_oauth2_token_service_observer.h"
@@ -7178,7 +7223,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/account_info.h"
 --- a/components/signin/public/base/BUILD.gn
 +++ b/components/signin/public/base/BUILD.gn
-@@ -233,8 +233,6 @@ component("signin_switches") {
+@@ -272,8 +272,6 @@ component("signin_switches") {
    defines = [ "IS_SIGNIN_SWITCHES_IMPL" ]
  
    sources = [
@@ -7189,15 +7234,15 @@ Reason: the BSD set changes lines this patch uses as context; the
    ]
 --- a/components/signin/public/base/device_id_helper.cc
 +++ b/components/signin/public/base/device_id_helper.cc
-@@ -8,7 +8,6 @@
- #include "base/command_line.h"
+@@ -10,7 +10,6 @@
+ #include "base/no_destructor.h"
  #include "base/uuid.h"
  #include "components/prefs/pref_service.h"
 -#include "components/signin/public/base/signin_pref_names.h"
  #include "components/signin/public/base/signin_switches.h"
  
  namespace signin {
-@@ -16,20 +15,12 @@ namespace signin {
+@@ -18,20 +17,12 @@ namespace signin {
  #if !BUILDFLAG(IS_CHROMEOS)
  
  std::string GetSigninScopedDeviceId(PrefService* prefs) {
@@ -7221,15 +7266,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/components/signin/public/base/device_id_helper_unittest.cc
 +++ b/components/signin/public/base/device_id_helper_unittest.cc
-@@ -7,7 +7,6 @@
- #include <string>
+@@ -8,7 +8,6 @@
  
+ #include "base/test/scoped_feature_list.h"
  #include "build/build_config.h"
 -#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/signin/public/base/signin_switches.h"
  #include "components/sync_preferences/testing_pref_service_syncable.h"
  #include "testing/gtest/include/gtest/gtest.h"
- 
-@@ -23,40 +22,23 @@ TEST(DeviceIdHelper, GenerateSigninScope
+@@ -25,40 +24,23 @@ TEST(DeviceIdHelper, GenerateSigninScope
  
  TEST(DeviceIdHelper, RecreateSigninScopedDeviceId) {
    sync_preferences::TestingPrefServiceSyncable prefs;
@@ -7269,45 +7314,45 @@ Reason: the BSD set changes lines this patch uses as context; the
 -            prefs.GetString(prefs::kGoogleServicesSigninScopedDeviceId));
  }
  
- #endif
+ #else
 --- a/components/signin/public/base/signin_prefs.cc
 +++ b/components/signin/public/base/signin_prefs.cc
-@@ -12,7 +12,6 @@
+@@ -9,7 +9,6 @@
+ #include "base/types/pass_key.h"
  #include "components/prefs/pref_registry_simple.h"
  #include "components/prefs/pref_service.h"
- #include "components/prefs/scoped_user_pref_update.h"
 -#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/signin/public/base/signin_prefs_accessor.h"
  #include "components/signin/public/base/signin_prefs_keys.h"
- #include "components/signin/public/base/signin_switches.h"
  #include "google_apis/gaia/gaia_id.h"
-@@ -37,8 +36,6 @@ SigninPrefs::~SigninPrefs() = default;
- 
+@@ -31,8 +30,6 @@ SigninPrefs::~SigninPrefs() = default;
  void SigninPrefs::RegisterProfilePrefs(PrefRegistrySimple* registry) {
-   registry->RegisterDictionaryPref(kSigninAccountPrefs);
+   SigninPrefsAccessor::RegisterProfilePrefs(registry,
+                                             base::PassKey<SigninPrefs>());
 -  registry->RegisterIntegerPref(prefs::kHistorySyncSuccessiveDeclineCount, 0);
 -  registry->RegisterInt64Pref(prefs::kHistorySyncLastDeclinedTimestamp, 0);
    registry->RegisterIntegerPref(kAccountMetricsNextUnassignedId, 0);
  }
  
-@@ -425,44 +422,31 @@ SigninPrefs::GetPolicyDisclaimerLastRegi
+@@ -351,45 +348,31 @@ SigninPrefs::GetPolicyDisclaimerLastRegi
  
  int SigninPrefs::GetHistoryPageHistorySyncPromoShownCount(
      const GaiaId& gaia_id) const {
--  return GetIntPrefForAccount(
+-  return accessor_.GetIntPref(
 -      gaia_id, signin::internal::kHistoryPageHistorySyncPromoShownCount);
 +  return 0;
  }
  
  void SigninPrefs::IncrementHistoryPageHistorySyncPromoShownCount(
      const GaiaId& gaia_id) {
--  IncrementIntPrefForAccount(
+-  accessor_.IncrementIntPref(
 -      gaia_id, signin::internal::kHistoryPageHistorySyncPromoShownCount);
  }
  
  std::optional<base::Time>
  SigninPrefs::GetHistoryPageHistorySyncPromoLastDismissedTimestamp(
      const GaiaId& gaia_id) const {
--  return GetTimePref(
+-  return accessor_.GetTimePref(
 -      gaia_id,
 -      signin::internal::kHistoryPageHistorySyncPromoLastDismissedTimestamp);
 +  return base::Time();
@@ -7316,14 +7361,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  void SigninPrefs::SetHistoryPageHistorySyncPromoLastDismissedTimestamp(
      const GaiaId& gaia_id,
      base::Time last_dismissed_timestamp) {
--  SetTimePref(
--      last_dismissed_timestamp, gaia_id,
--      signin::internal::kHistoryPageHistorySyncPromoLastDismissedTimestamp);
+-  accessor_.SetTimePref(
+-      gaia_id,
+-      signin::internal::kHistoryPageHistorySyncPromoLastDismissedTimestamp,
+-      last_dismissed_timestamp);
  }
  
  bool SigninPrefs::GetHistoryPageHistorySyncPromoShownAfterDismissal(
      const GaiaId& gaia_id) const {
--  return GetBooleanPrefForAccount(
+-  return accessor_.GetBooleanPref(
 -      gaia_id,
 -      signin::internal::kHistoryPageHistorySyncPromoShownAfterDismissal);
 +  return true;
@@ -7331,7 +7377,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  void SigninPrefs::SetHistoryPageHistorySyncPromoShownAfterDismissal(
      const GaiaId& gaia_id) {
--  SetBooleanPrefForAccount(
+-  accessor_.SetBooleanPref(
 -      gaia_id,
 -      signin::internal::kHistoryPageHistorySyncPromoShownAfterDismissal, true);
  }
@@ -7347,7 +7393,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  #if BUILDFLAG(IS_WIN)
  #include "base/win/windows_version.h"
-@@ -436,10 +435,6 @@ BASE_FEATURE(kEnableBoundSessionCredenti
+@@ -493,10 +492,6 @@ BASE_FEATURE(kEnableBoundSessionCredenti
  #endif
  );
  bool IsBoundSessionCredentialsEnabled(const PrefService* profile_prefs) {
@@ -7358,7 +7404,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    return base::FeatureList::IsEnabled(kEnableBoundSessionCredentials);
  }
  // Restricts the DBSC registration URL path to a single allowed string.
-@@ -460,10 +455,6 @@ BASE_FEATURE(kEnableChromeRefreshTokenBi
+@@ -517,10 +512,6 @@ BASE_FEATURE(kEnableChromeRefreshTokenBi
  #endif
  );
  bool IsChromeRefreshTokenBindingEnabled(const PrefService* profile_prefs) {
@@ -7394,7 +7440,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  base::flat_set<GaiaId> GetAllGaiaIdsForKeyedPreferences(
 --- a/components/signin/public/identity_manager/identity_utils_unittest.cc
 +++ b/components/signin/public/identity_manager/identity_utils_unittest.cc
-@@ -12,7 +12,6 @@
+@@ -14,7 +14,6 @@
  #include "components/prefs/pref_service.h"
  #include "components/prefs/testing_pref_service.h"
  #include "components/signin/public/base/consent_level.h"
@@ -7414,7 +7460,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/identity_manager/identity_test_environment.h"
 --- a/components/supervised_user/core/browser/supervised_user_pref_store.cc
 +++ b/components/supervised_user/core/browser/supervised_user_pref_store.cc
-@@ -16,7 +16,6 @@
+@@ -17,7 +17,6 @@
  #include "components/feed/core/shared_prefs/pref_names.h"
  #include "components/policy/core/common/policy_pref_names.h"
  #include "components/prefs/pref_value_map.h"
@@ -7422,7 +7468,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/supervised_user/core/browser/device_parental_controls.h"
  #include "components/supervised_user/core/browser/family_link_settings_service.h"
  #include "components/supervised_user/core/common/pref_names.h"
-@@ -35,14 +34,6 @@ struct FamilyLinkSettingsPrefMappingEntr
+@@ -36,14 +35,6 @@ struct FamilyLinkSettingsPrefMappingEntr
  
  FamilyLinkSettingsPrefMappingEntry kFamilyLinkSettingsPrefMapping[] = {
      {
@@ -7448,7 +7494,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/signin/public/base/signin_switches.h"
  #include "components/sync/base/account_pref_utils.h"
  #include "components/sync/base/custom_passphrase_bootstrap_token.h"
-@@ -81,32 +79,12 @@ DecodeTrustedVaultAutoUpgradeExperimentG
+@@ -77,32 +75,12 @@ DecodeTrustedVaultAutoUpgradeExperimentG
  
  bool IsBookmarksSelectedByDefaultInTransportMode(PrefService& pref_service,
                                                   const GaiaId& gaia_id) {
@@ -7481,7 +7527,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  }  // namespace
-@@ -147,15 +125,6 @@ SyncPrefs::SyncPrefs(PrefService* pref_s
+@@ -143,15 +121,6 @@ SyncPrefs::SyncPrefs(PrefService* pref_s
        base::BindRepeating(&SyncPrefs::OnSelectedTypesPrefChanged,
                            base::Unretained(this)));
  
@@ -7497,7 +7543,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  SyncPrefs::~SyncPrefs() {
-@@ -1130,9 +1099,7 @@ bool SyncPrefs::IsTypeSelectedByDefaultI
+@@ -1098,9 +1067,7 @@ bool SyncPrefs::IsTypeSelectedByDefaultI
                                                           gaia_id);
      case UserSelectableType::kPreferences:
      case UserSelectableType::kThemes:
@@ -7510,15 +7556,15 @@ Reason: the BSD set changes lines this patch uses as context; the
                                                            gaia_id);
 --- a/components/sync_preferences/common_syncable_prefs_database.cc
 +++ b/components/sync_preferences/common_syncable_prefs_database.cc
-@@ -24,7 +24,6 @@
+@@ -25,7 +25,6 @@
  #include "components/omnibox/browser/omnibox_prefs.h"
  #include "components/password_manager/core/common/password_manager_pref_names.h"
  #include "components/payments/core/payment_prefs.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  #include "components/saved_tab_groups/public/pref_names.h"
  #include "components/sharing_message/pref_names.h"
- #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
-@@ -94,9 +93,7 @@ enum {
+ #include "components/site_token_provider/site_token_provider_prefs.h"
+@@ -96,9 +95,7 @@ enum {
    // kSyncedLastTimePasswordCheckCompleted = 43, (deprecated)
    kWasAutoSignInFirstRunExperienceShown = 44,
    kCanMakePaymentEnabled = 45,
@@ -7528,7 +7574,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    // kSyncedDefaultSearchProviderGUID = 49, (deprecated)
    kPrefForceTriggerTranslateCount = 50,
    // kPrefNeverPromptSitesDeprecated = 51, (deprecated)
-@@ -339,10 +336,6 @@ constexpr auto kCommonSyncablePrefsAllow
+@@ -349,10 +346,6 @@ constexpr auto kCommonSyncablePrefsAllow
           {syncable_prefs_ids::kCanMakePaymentEnabled, syncer::PREFERENCES,
            PrefSensitivity::kNone, MergeBehavior::kNone,
            WriteBehavior::kWriteToBoth}},
@@ -7539,7 +7585,7 @@ Reason: the BSD set changes lines this patch uses as context; the
          {prefs::kCookieControlsMode,
           {syncable_prefs_ids::kCookieControlsMode, syncer::PREFERENCES,
            PrefSensitivity::kNone, MergeBehavior::kNone,
-@@ -379,10 +372,6 @@ constexpr auto kCommonSyncablePrefsAllow
+@@ -389,10 +382,6 @@ constexpr auto kCommonSyncablePrefsAllow
           {syncable_prefs_ids::kCrossDeviceTipsHomeModuleEnabled,
            syncer::PREFERENCES, PrefSensitivity::kNone,
            MergeBehavior::kMergeableDict, WriteBehavior::kWriteToBoth}},

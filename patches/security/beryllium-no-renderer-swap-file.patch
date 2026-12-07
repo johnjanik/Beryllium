@@ -27,7 +27,10 @@ Purpose: for every renderer of a normal (not Incognito) profile,
 Stage: 4 (Beryllium series). No dependency on other patches; applies after
   Helium's bromite/fingerprinting-flags-client-rects-and-measuretext.patch,
   which touches the same file elsewhere.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. Not yet
   compiled.
 Test: freebsd/tests/browser/tests/test_50_sandbox.py
@@ -39,7 +42,7 @@ security-review: not required (removes a file handed to an untrusted
 
 --- a/content/browser/renderer_host/render_process_host_impl.cc
 +++ b/content/browser/renderer_host/render_process_host_impl.cc
-@@ -1287,6 +1287,15 @@
+@@ -1288,6 +1288,15 @@
  BASE_FEATURE(kUserVisibleProcessPriority, base::FEATURE_DISABLED_BY_DEFAULT);
  #endif
  
@@ -55,7 +58,7 @@ security-review: not required (removes a file handed to an untrusted
  // Please keep in sync with "RenderProcessHostBlockedURLReason" in
  // tools/metrics/histograms/metadata/browser/enums.xml. These values are
  // persisted to logs. Entries should not be renumbered and numeric values should
-@@ -6495,6 +6504,10 @@
+@@ -6557,6 +6566,10 @@
    // In Incognito, nothing should be written to disk. Don't provide a file..
    if (GetBrowserContext()->IsOffTheRecord())
      return;

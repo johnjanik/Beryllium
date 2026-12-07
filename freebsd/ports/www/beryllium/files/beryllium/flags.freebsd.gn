@@ -1,19 +1,32 @@
 # FreeBSD platform GN arguments for Beryllium.
 #
 # Appended to helium/flags.gn by freebsd/tools/gnargs-from-flags. Derived
-# from the GN_ARGS of FreeBSD ports www/chromium 156.0.8078.47 with two
+# from the GN_ARGS of FreeBSD ports www/chromium 158.0.8127.36 with two
 # kinds of key removed:
 #   - every key helium/flags.gn already sets (Helium's value wins; a
-#     duplicate is a build error), and
+#     duplicate is a build error), except the keys in
+#     freebsd/gn-port-keys.json, which are the port's to decide, and
 #   - every privacy-tagged key in freebsd/privacy/gn-privacy-keys.json, in
 #     particular the port's google_api_key and
-#     enable_hangout_services_extension=true (plan/07 section 2).
+#     enable_hangout_services_extension=true (plan/07 section 2). Those are
+#     set by gnargs-from-flags itself, to the values that file records,
+#     when Helium's file does not state them.
 # Option-driven keys (audio backends, CUPS, Kerberos, codecs, LTO, debug)
 # are passed by the port Makefile with --arg, not listed here.
 #
 # @NAME@ placeholders are filled from --var NAME=value at configure time.
 
 # Toolchain and libc++
+#
+# The first three were in helium/flags.gn until Helium 0.22.7, which builds
+# with Chromium's own clang on every platform it supports and so turned
+# Chromium's style plugins and warnings-as-errors back on. The port builds
+# with FreeBSD's clang, which has no such plugins and warns where
+# Chromium's does not, as www/chromium does. Helium's file also asks for
+# Siso; the port runs ninja.
+clang_use_chrome_plugins=false
+treat_warnings_as_errors=false
+use_siso=false
 is_clang=true
 use_lld=true
 use_sysroot=false
@@ -24,6 +37,8 @@ extra_cxxflags="@CXXFLAGS@ -I@LOCALBASE@/include/libepoll-shim @PINCLUDES@"
 extra_ldflags="@LDFLAGS@"
 enable_rust=true
 rust_sysroot_absolute="@LOCALBASE@"
+rust_crubit_root="//third_party/rust-toolchain"
+enable_rust_api_from_cpp=true
 v8_metagen_libclang_so="@LOCALBASE@/llvm@LLVM_DEFAULT@/lib/libclang.so"
 v8_metagen_libclang_bindings_dir="@LOCALBASE@/llvm@LLVM_DEFAULT@/lib/python@PYTHON_VER@/site-packages"
 use_typescript_go=false

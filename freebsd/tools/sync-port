@@ -31,6 +31,7 @@ COPIES = {
     "flags.freebsd.gn": "flags.freebsd.gn",
     "revision.txt": "revision.txt",
     "freebsd/privacy/gn-privacy-keys.json": "gn-privacy-keys.json",
+    "freebsd/gn-port-keys.json": "gn-port-keys.json",
     "freebsd/tools/gnargs-from-flags": "tools/gnargs-from-flags",
     "freebsd/tools/beryllium-name-substitution": "tools/beryllium-name-substitution",
     "freebsd/tools/prune-existing": "tools/prune-existing",

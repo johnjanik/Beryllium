@@ -9,8 +9,11 @@ the space did not respond and no tooltip appeared; the same with
 ("classic") layout the button was fine, so this checks every layout Helium
 offers, a narrow window, and with --my-settings a copy of the user's own
 settings. That found it: in the vertical tabs and dynamic layouts the Home,
-Forward and Collapse tabs buttons were zero pixels tall
-(patches/ui/beryllium-toolbar-buttons-zero-height.patch). Results: ui-home-button.txt (one row per layout) and
+Forward and Collapse tabs buttons were zero pixels tall. Up to 0.20.3.22
+Beryllium's patches/ui/beryllium-toolbar-buttons-zero-height.patch fixed
+that; from Helium 0.22.7 Helium's own toolbar-overflow.patch has the same
+change and Beryllium's patch is gone, so this test is what says the fix
+is still there. Results: ui-home-button.txt (one row per layout) and
 ui-toolbar-<layout>.txt (the window's views around the toolbar)."""
 
 import json
@@ -199,6 +202,28 @@ def examine(rows, top_bar_may_hide=False):
     return problems, desc
 
 
+# How long a layout may take to settle after the setting is switched on.
+# The button is laid out a moment after the preference changes. Two seconds
+# were enough until 16 November 2026, when the first browser of a run on
+# CI's machine (stock Chrome in Xvfb, a cold start) was still caught with a
+# button of no width, three runs in a row, and the nine browsers after it
+# were fine. A button that stays without a size is still found: the last
+# snapshot is the one that is judged.
+SETTLE_SECONDS = 10.0
+
+
+def settled(take, problems_of, seconds=SETTLE_SECONDS, pause=1.0,
+            clock=time.monotonic, sleep=time.sleep):
+    """take() until problems_of(rows) is empty or the time is up; the last
+    rows taken."""
+    rows = take()
+    deadline = clock() + seconds
+    while problems_of(rows) and clock() < deadline:
+        sleep(pause)
+        rows = take()
+    return rows
+
+
 def save(path, rows, focus=None):
     """The views in the toolbar's part of the window (top 200 px)."""
     with open(path, "w") as f:
@@ -225,7 +250,9 @@ class Toolbar(unittest.TestCase):
                 page = browser.new_page(browser.url("settings/appearance"))
                 page.eval(SET_PREF % "true")
                 time.sleep(2)
-                rows = snapshot(devtools)
+                rows = settled(
+                    lambda: snapshot(devtools),
+                    lambda r: examine(r, top_bar_may_hide=name == "zen mode")[0])
             finally:
                 devtools.close()
         finally:

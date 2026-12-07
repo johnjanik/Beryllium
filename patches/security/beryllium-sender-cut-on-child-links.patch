@@ -43,7 +43,10 @@ Not covered here: descriptors that do not travel over a Mojo transport
 Stage: 4 (Beryllium series). Depends on beryllium-descriptor-rights.patch
   and beryllium-sender-side-rights.patch, whose Transmit() hunk this
   extends.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. First
   built in 0.20.3.21 (released 16 November 2026): of 275 cuts in the
   lockdown run on the released package, 1 was the GPU process's; the
@@ -141,7 +144,7 @@ security-review: required (IPC boundary, descriptor rights)
      *new_transport_from_b_to_a =
 --- a/mojo/core/ipcz_driver/transport.cc
 +++ b/mojo/core/ipcz_driver/transport.cc
-@@ -130,8 +130,15 @@
+@@ -133,8 +133,15 @@
    uint8_t is_peer_trusted;
    uint8_t is_trusted_by_peer;
  
@@ -157,7 +160,7 @@ security-review: required (IPC boundary, descriptor rights)
  };
  
  #if BUILDFLAG(IS_WIN)
-@@ -416,14 +423,20 @@
+@@ -431,14 +438,20 @@
    // kind's Capsicum rights (base/posix/capsicum_rights.h; plan/06 section
    // 3.2, S-IPC-01). The renderer limits what it receives as well, but a
    // compromised renderer need not, so the sender is the boundary. The
@@ -184,7 +187,7 @@ security-review: required (IPC boundary, descriptor rights)
        }
      }
    }
-@@ -674,6 +687,9 @@
+@@ -689,6 +702,9 @@
    header.is_same_remote_process = remote_process_.is_current();
    header.is_peer_trusted = is_peer_trusted();
    header.is_trusted_by_peer = is_trusted_by_peer();
@@ -194,7 +197,7 @@ security-review: required (IPC boundary, descriptor rights)
  
    if (ShouldSerializeProcessHandle(transmitter)) {
      DCHECK_EQ(handles.size(), 2u);
-@@ -747,6 +763,19 @@
+@@ -783,6 +799,22 @@
               from_transport.remote_process_trust());
    transport->set_is_peer_trusted(is_new_peer_trusted);
    transport->set_is_trusted_by_peer(is_trusted_by_peer);
@@ -204,16 +207,19 @@ security-review: required (IPC boundary, descriptor rights)
 +  // bit is believed only from a source this end trusts, which for a child
 +  // is the browser that made the link. A transport that arrives from
 +  // anywhere else while the lockdown is on is treated as leading to a
-+  // confined process: cut when in doubt (plan/18 section 1.5).
++  // confined process: cut when in doubt (plan/18 section 1.5). Chromium
++  // 158 asks the same question for its own checks above and also turns
++  // down a trusted source that is less privileged than this end; the
++  // bit follows it.
 +  transport->set_beryllium_peer_confined(
 +      header.beryllium_is_peer_confined != 0 ||
-+      (!is_source_trusted &&
++      (!is_source_at_least_as_privileged &&
 +       base::FeatureList::IsEnabled(
 +           base::freebsd::kBerylliumCapsicumRenderer)));
 +#endif
  
-   // Inherit the IO task used by the receiving Transport. Deserialized
-   // transports are always adopted by the receiving node, and we want any given
+   // A transport adopted by an elevated endpoint is likewise elevated relative
+   // to its peer, which was introduced by a less-privileged node.
 --- a/mojo/core/ipcz_driver/transport.h
 +++ b/mojo/core/ipcz_driver/transport.h
 @@ -105,6 +105,14 @@

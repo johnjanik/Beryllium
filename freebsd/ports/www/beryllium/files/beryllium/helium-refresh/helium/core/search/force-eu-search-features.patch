@@ -1,11 +1,11 @@
 Beryllium refresh of helium/patches/helium/core/search/force-eu-search-features.patch
-Original sha256: 83ea97589fa04b03e3d0c4069de1cf0440157c5fabc4c82cef4c275e838aa60b
-Refreshed: 2026-11-02 against Chromium 156.0.8078.79 with the imported BSD set, by freebsd/tools/patch-conflicts
+Original sha256: 286a1f0ea46439d34a353838c68d0a75b26612748f1c55d09bdd798ac2af8d53
+Refreshed: 2026-12-05 against Chromium 158.0.8127.107 with the imported BSD set, by freebsd/tools/patch-conflicts
 Reason: the BSD set changes lines this patch uses as context; the
   refreshed sections are three-way merges and make the same change.
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -40,7 +40,6 @@
+@@ -38,7 +38,6 @@
  #include "chrome/browser/profiles/profile_attributes_storage.h"
  #include "chrome/browser/profiles/profile_manager.h"
  #include "chrome/browser/profiles/profile_shortcut_manager.h"
@@ -13,7 +13,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "chrome/browser/signin/account_consistency_mode_manager.h"
  #include "chrome/browser/signin/account_consistency_mode_manager_factory.h"
  #include "chrome/browser/signin/account_preview_data_service_factory.h"
-@@ -101,7 +100,6 @@
+@@ -98,7 +97,6 @@
  #include "components/permissions/features.h"
  #include "components/personal_context/core/url_constants.h"
  #include "components/prefs/pref_service.h"
@@ -21,25 +21,31 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "components/safe_browsing/core/common/features.h"
  #include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
  #include "components/saved_tab_groups/public/features.h"
-@@ -3289,14 +3287,9 @@ void AddSearchStrings(content::WebUIData
+@@ -3190,18 +3188,11 @@ void AddSearchStrings(content::WebUIData
    html_source->AddString("searchExplanationLearnMoreURL",
                           chrome::kOmniboxLearnMoreURL);
  
--  regional_capabilities::RegionalCapabilitiesService* regional_capabilities =
--      regional_capabilities::RegionalCapabilitiesServiceFactory::GetForProfile(
--          profile);
+-  const bool is_eea =
+-      CHECK_DEREF(regional_capabilities::RegionalCapabilitiesServiceFactory::
+-                      GetForProfile(profile))
+-          .IsInEeaCountry();
    html_source->AddLocalizedString(
        "searchEnginesSettingsDialogSubtitle",
--      regional_capabilities->IsInEeaCountry()
--          ? IDS_SEARCH_ENGINE_CHOICE_SETTINGS_SUBTITLE
--          : IDS_SEARCH_ENGINE_CHOICE_SETTINGS_SUBTITLE_NON_EEA);
+-      is_eea ? IDS_SEARCH_ENGINE_CHOICE_SETTINGS_SUBTITLE
+-             : IDS_SEARCH_ENGINE_CHOICE_SETTINGS_SUBTITLE_NON_EEA);
+-  html_source->AddLocalizedString(
+-      "searchEnginesPickerSubtitle",
+-      is_eea ? IDS_SETTINGS_SEARCH_ENGINES_PICKER_SUBTITLE
+-             : IDS_SETTINGS_SEARCH_ENGINES_PICKER_SUBTITLE_NON_EEA);
 +      IDS_SEARCH_ENGINE_CHOICE_SETTINGS_SUBTITLE_HELIUM);
++  html_source->AddLocalizedString("searchEnginesPickerSubtitle",
++                                  IDS_SETTINGS_SEARCH_ENGINES_PICKER_SUBTITLE);
  }
  
  void AddSearchEnginesStrings(content::WebUIDataSource* html_source) {
 --- a/components/regional_capabilities/regional_capabilities_service.cc
 +++ b/components/regional_capabilities/regional_capabilities_service.cc
-@@ -219,23 +219,7 @@
+@@ -219,24 +219,7 @@
  // Pass `out_scope_check_outcome` to collect information about the outcome of
  // the program checks.
  Program CountryIdToProgram(const CountryId& country_id) {
@@ -50,6 +56,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 -#endif
 -
 -      Program::kWaffle,
+-      Program::kScone,
 -  };
 -
 -  for (Program program : kCountryDerivedPrograms) {
@@ -64,7 +71,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  std::optional<ProgramAndLocationMatch> GetProgramAndLocationMatch(
-@@ -428,31 +412,25 @@
+@@ -443,31 +426,25 @@
  }
  
  bool RegionalCapabilitiesService::IsInSearchEngineChoiceScreenRegion() {
@@ -100,7 +107,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
  
-@@ -587,14 +565,7 @@
+@@ -607,14 +584,7 @@
  }
  
  bool RegionalCapabilitiesService::IsInEeaCountry() {

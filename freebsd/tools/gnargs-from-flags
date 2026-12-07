@@ -11,9 +11,16 @@ Never hand-copy flags into the port Makefile (risk R14). The port calls:
 
 Rules enforced on every run:
   * A key may be set by exactly one source (helium/flags.gn, flags.freebsd.gn,
-    or a --arg). Helium's value is never overridden.
-  * Privacy-tagged keys (freebsd/privacy/gn-privacy-keys.json) may only come
-    from helium/flags.gn, and must have the values that file records.
+    or a --arg). Helium's value is never overridden, with one listed
+    exception: a key in freebsd/gn-port-keys.json is the port's to decide
+    (how the build is run, debug information, the codecs option), so
+    Helium's value for it is dropped and reported, and flags.freebsd.gn or
+    a --arg may set it.
+  * Privacy-tagged keys (freebsd/privacy/gn-privacy-keys.json) must have the
+    values that file records. Neither flags.freebsd.gn nor a --arg may set
+    one. When helium/flags.gn sets one, its value must match; when it does
+    not (Helium 0.22.7 stopped stating six of them, as GN's defaults), the
+    recorded value is set here, so the build does not depend on a default.
   * Every @NAME@ placeholder must be filled by --var.
 
 Subcommands:
@@ -106,8 +113,41 @@ def load_privacy_keys(path):
     return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
-def merge(sources, privacy, variables):
+PRIVACY_SOURCE = "freebsd/privacy/gn-privacy-keys.json"
+
+
+def load_port_keys(path):
+    """Keys the port decides: {key: reason}. No file means none."""
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
+def yield_port_keys(helium, port_keys, privacy):
+    """Drop from Helium's pairs the keys the port decides.
+
+    Returns (remaining pairs, {key: Helium's value})."""
+    for key in port_keys:
+        if key in privacy:
+            raise GnArgsError(
+                f"{key} is privacy-tagged and cannot also be a key the port "
+                f"decides (freebsd/gn-port-keys.json)")
+    kept, yielded = [], {}
+    for key, value in helium:
+        if key in port_keys:
+            yielded[key] = value
+        else:
+            kept.append((key, value))
+    return kept, yielded
+
+
+def merge(sources, privacy, variables, pinned=None):
     """sources: list of (source_name, [(key, value)], may_set_privacy).
+
+    A privacy key no source sets is set to its recorded value, and its name
+    is appended to `pinned` when a list is given.
 
     Returns (args dict in order, origin dict)."""
     args, origin = {}, {}
@@ -128,6 +168,12 @@ def merge(sources, privacy, variables):
             args[key] = substitute(value, variables, f"{src}: {key}")
             origin[key] = src
     for key, want in privacy.items():
+        if key not in args:
+            args[key] = want
+            origin[key] = PRIVACY_SOURCE
+            if pinned is not None:
+                pinned.append(key)
+    for key, want in privacy.items():
         got = args.get(key)
         if got != want:
             raise GnArgsError(
@@ -136,23 +182,47 @@ def merge(sources, privacy, variables):
     return args, origin
 
 
-def collect(repo, extra_args, variables, fragment_path=None, helium_path=None,
-            privacy_path=None):
+def collect_details(repo, extra_args, variables, fragment_path=None,
+                    helium_path=None, privacy_path=None, port_keys_path=None):
+    """Returns {"args", "origin", "yielded", "pinned", "stale_port_keys"}."""
     helium_path = helium_path or os.path.join(repo, "helium", "flags.gn")
     fragment_path = fragment_path or os.path.join(repo, "flags.freebsd.gn")
     privacy_path = privacy_path or os.path.join(
         repo, "freebsd", "privacy", "gn-privacy-keys.json")
+    if port_keys_path is None:
+        port_keys_path = os.path.join(repo, "freebsd", "gn-port-keys.json")
     privacy = load_privacy_keys(privacy_path)
+    port_keys = load_port_keys(port_keys_path)
     with open(helium_path, encoding="utf-8") as f:
         helium = parse_gn(f.read(), "helium/flags.gn")
     with open(fragment_path, encoding="utf-8") as f:
         fragment = parse_gn(f.read(), "flags.freebsd.gn")
     options = parse_gn("\n".join(extra_args), "--arg")
-    return merge(
+    helium, yielded = yield_port_keys(helium, port_keys, privacy)
+    pinned = []
+    args, origin = merge(
         [("helium/flags.gn", helium, True),
          ("flags.freebsd.gn", fragment, False),
          ("--arg", options, False)],
-        privacy, variables)
+        privacy, variables, pinned)
+    return {
+        "args": args,
+        "origin": origin,
+        # What Helium's file says for each key the port decides instead,
+        # beside what the build uses (None: GN's default).
+        "yielded": {k: {"helium": v, "used": args.get(k)}
+                    for k, v in yielded.items()},
+        "pinned": pinned,
+        # Listed keys Helium no longer sets: the entry has nothing to do.
+        "stale_port_keys": sorted(set(port_keys) - set(yielded)),
+    }
+
+
+def collect(repo, extra_args, variables, fragment_path=None, helium_path=None,
+            privacy_path=None, port_keys_path=None):
+    d = collect_details(repo, extra_args, variables, fragment_path,
+                        helium_path, privacy_path, port_keys_path)
+    return d["args"], d["origin"]
 
 
 def _kv(items, what):
@@ -180,6 +250,8 @@ def main(argv=None):
         sp.add_argument("--fragment", help="default: <repo>/flags.freebsd.gn")
         sp.add_argument("--privacy-keys",
                         help="default: <repo>/freebsd/privacy/gn-privacy-keys.json")
+        sp.add_argument("--port-keys",
+                        help="default: <repo>/freebsd/gn-port-keys.json")
         if name == "gen":
             sp.add_argument("--format", choices=("args.gn", "cmdline", "json"),
                             default="args.gn")
@@ -193,14 +265,26 @@ def main(argv=None):
                 names = set(_PLACEHOLDER_RE.findall(f.read()))
             variables = {n: "CHECK" for n in names}
             variables.update(_kv(a.var, "--var"))
-            args, _ = collect(a.repo, a.arg, variables, a.fragment,
-                              a.helium_flags, a.privacy_keys)
-            print(f"gnargs-from-flags: OK ({len(args)} arguments, privacy keys "
+            d = collect_details(a.repo, a.arg, variables, a.fragment,
+                                a.helium_flags, a.privacy_keys, a.port_keys)
+            if d["stale_port_keys"]:
+                raise GnArgsError(
+                    "helium/flags.gn no longer sets "
+                    + ", ".join(d["stale_port_keys"])
+                    + "; remove from freebsd/gn-port-keys.json")
+            print(f"gnargs-from-flags: OK ({len(d['args'])} arguments, privacy keys "
                   f"match freebsd/privacy/gn-privacy-keys.json)")
+            if d["pinned"]:
+                print(f"  set here because helium/flags.gn does not: "
+                      + ", ".join(sorted(d["pinned"])))
+            for key, v in sorted(d["yielded"].items()):
+                print(f"  the port decides {key}: Helium {v['helium']}, "
+                      f"used {v['used'] if v['used'] is not None else 'GN default'}")
             return 0
 
-        args, origin = collect(a.repo, a.arg, _kv(a.var, "--var"), a.fragment,
-                               a.helium_flags, a.privacy_keys)
+        d = collect_details(a.repo, a.arg, _kv(a.var, "--var"), a.fragment,
+                            a.helium_flags, a.privacy_keys, a.port_keys)
+        args, origin = d["args"], d["origin"]
         if a.format == "args.gn":
             for k, v in args.items():
                 print(f"{k}={v}")
@@ -211,6 +295,8 @@ def main(argv=None):
                 "args": args,
                 "origin": origin,
                 "hardening": {k: args.get(k) for k in HARDENING_KEYS},
+                "yielded": d["yielded"],
+                "pinned": d["pinned"],
             }, indent=2))
         return 0
     except (GnArgsError, OSError, json.JSONDecodeError) as e:

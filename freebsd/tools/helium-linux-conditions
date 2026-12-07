@@ -9,7 +9,10 @@ Beryllium adds "|| BUILDFLAG(IS_BSD)"
 (patches/platform/beryllium-bsd-helium-linux-conditions.patch).
 
 Every line Helium's series adds that mentions IS_LINUX or OS_LINUX is
-listed in freebsd/helium-linux-conditions.json with a decision:
+listed in freebsd/helium-linux-conditions.json with a decision. So is every
+such line of the source files Helium ships whole (helium/chromium/, since
+0.22.7; before that its patches created those files), under the patch name
+"helium/chromium" in the list:
 
   bsd-like-linux  the Beryllium patch changes this line; the check verifies
                   that the patch really removes it from that file
@@ -36,14 +39,19 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 DEFAULT_PATCHES = os.path.join(REPO, "helium", "patches")
+# The name the list gives, in place of a patch, to a line of a source file
+# Helium ships whole.
+SOURCES = "helium/chromium"
 DEFAULT_REVIEWED = os.path.join(REPO, "freebsd", "helium-linux-conditions.json")
 DEFAULT_FIX = os.path.join(
     REPO, "patches", "platform", "beryllium-bsd-helium-linux-conditions.patch")
 LINUX_RE = re.compile(r"\b(IS_LINUX|OS_LINUX)\b")
 DECISIONS = ("bsd-like-linux", "linux-only", "unreviewed")
-COMMENT = ("Lines Helium's patches add that mention IS_LINUX or OS_LINUX, "
-           "reviewed for FreeBSD. See freebsd/tools/helium-linux-conditions "
-           "for the meaning of each decision.")
+COMMENT = ("Lines Helium's patches add, and lines of the source files Helium "
+           "ships whole (patch \"helium/chromium\"), that mention IS_LINUX or "
+           "OS_LINUX, reviewed for FreeBSD. See "
+           "freebsd/tools/helium-linux-conditions for the meaning of each "
+           "decision.")
 
 
 def patch_lines(path, sign):
@@ -61,7 +69,30 @@ def patch_lines(path, sign):
                 yield current, line[1:].strip()
 
 
-def helium_lines(patches_dir):
+def source_lines(sources_dir):
+    """Yield (file, stripped line) for each line of the files Helium ships
+    whole. The directory is copied over the Chromium tree as it is, so a
+    path under it is a path in the tree."""
+    for root, dirs, files in os.walk(sources_dir):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, sources_dir).replace(os.sep, "/")
+            try:
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        yield rel, line.strip()
+            except UnicodeDecodeError:
+                continue    # an image or another binary file
+
+
+def default_sources(patches_dir):
+    """Helium's patches.py takes the files from the directory beside the
+    patches directory it is given."""
+    return os.path.join(os.path.dirname(os.path.abspath(patches_dir)), "chromium")
+
+
+def helium_lines(patches_dir, sources_dir=None):
     out = []
     with open(os.path.join(patches_dir, "series"), encoding="utf-8") as f:
         series = [l.split("#", 1)[0].strip() for l in f]
@@ -69,6 +100,12 @@ def helium_lines(patches_dir):
         for path, text in patch_lines(os.path.join(patches_dir, name), "+"):
             if LINUX_RE.search(text):
                 out.append({"patch": name, "file": path, "line": text})
+    if sources_dir is None:
+        sources_dir = default_sources(patches_dir)
+    if os.path.isdir(sources_dir):
+        for path, text in source_lines(sources_dir):
+            if LINUX_RE.search(text):
+                out.append({"patch": SOURCES, "file": path, "line": text})
     return out
 
 
@@ -118,10 +155,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--write", action="store_true")
     ap.add_argument("--patches", default=DEFAULT_PATCHES)
+    ap.add_argument("--sources",
+                    help="the source files Helium ships whole "
+                         "(default: the chromium directory beside --patches)")
     ap.add_argument("--reviewed", default=DEFAULT_REVIEWED)
     ap.add_argument("--fix-patch", default=DEFAULT_FIX)
     a = ap.parse_args(argv)
-    now = helium_lines(a.patches)
+    now = helium_lines(a.patches, a.sources)
     reviewed = []
     if os.path.exists(a.reviewed):
         with open(a.reviewed, encoding="utf-8") as f:

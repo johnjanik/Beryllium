@@ -1,5 +1,7 @@
-ports_commit: 6ad3e0c82d8bada5971e0f83de2b4e9a796341d1
-port: www/chromium 156.0.8078.47_1
-imported: 2026-11-01
-patches: 1696 (added 1696, changed 0, removed 0)
+ports_commit: e4a0447fbcaa5fbf43e4bf9fe8737c4046bfba38
+port: www/chromium 158.0.8127.36_2
+imported: 2026-12-05
+patches: 1680 (added 49, changed 539, removed 65)
 openbsd_ports_commit: none (FreeBSD set used directly)
+refreshed_for: chromium 158.0.8127.107 (the set is FreeBSD's for 158.0.8127.36; the other 1678 apply to .107 as they are)
+refreshed_patches: patch-chrome_browser_ui_actions_chrome__action__id.h patch-ui_accessibility_ax__tree.cc

@@ -26,7 +26,10 @@ Purpose: Helium noises a canvas readback with one routine in two kinds of
   routine does not accept. What is encoded afterwards takes either order.
 Stage: 4 (Beryllium series). Depends on helium/core/noise/canvas.patch,
   which creates the file.
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. First
   built in 0.20.3.18 (released 12 November 2026). This header was brought
   up to date for 0.20.3.19; the code below it is as built.
@@ -42,7 +45,7 @@ security-review: not required (changes the byte order a readback is taken
 
 --- a/third_party/blink/renderer/core/helium_noise/canvas_noising_helper.cc
 +++ b/third_party/blink/renderer/core/helium_noise/canvas_noising_helper.cc
-@@ -568,6 +568,14 @@
+@@ -550,6 +550,14 @@
    if (!IsSupportedNoisingColorType(color_type)) {
      color_type = kRGBA_8888_SkColorType;
    }

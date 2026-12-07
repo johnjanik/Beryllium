@@ -42,7 +42,10 @@ Stage: 4 (Beryllium series). Depends on
   beryllium-kernel-attested-renderer.patch (the kernel's answer, the
   records) and beryllium-receive-limits-switch.patch (the feature it
   reports).
-Refreshed against: Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f; applies without offset on the full source with
+  both applied, and not compiled on these yet. Before that:
+  Chromium 156.0.8078.79, Helium 0.20.3 (2f81b9ca),
   FreeBSD ports 6ad3e0c8, using freebsd/tools/patch-workbench. First
   built in 0.20.3.21 (released 16 November 2026), where every line agreed
   with procstat -s. The wording for a starting renderer was first built in

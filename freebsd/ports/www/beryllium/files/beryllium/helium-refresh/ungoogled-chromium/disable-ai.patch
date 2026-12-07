@@ -1,6 +1,6 @@
 Beryllium refresh of helium/patches/ungoogled-chromium/disable-ai.patch
-Original sha256: 1470605792885578e7e26e6425b57ff1ceda199e92a7d56dcf9f6a60e501d4c5
-Refreshed: 2026-11-02 against Chromium 156.0.8078.79 with the imported BSD set, by freebsd/tools/patch-conflicts
+Original sha256: 5d51ab6c7c1889195d831f39a927d42674f0ae92be3ecb2159b62dee003457c1
+Refreshed: 2026-12-05 against Chromium 158.0.8127.107 with the imported BSD set, by freebsd/tools/patch-conflicts
 Reason: the BSD set changes lines this patch uses as context; the
   refreshed sections are three-way merges and make the same change.
 # Disable Glic ("Gemini Live in Chrome"), ScreenAI, and associated AI-based
@@ -8,7 +8,7 @@ Reason: the BSD set changes lines this patch uses as context; the
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2608,7 +2608,6 @@ source_set("browser") {
+@@ -3027,7 +3027,6 @@ source_set("browser") {
        "//chrome/browser/profile_resetter:impl",
        "//chrome/browser/record_replay",
        "//chrome/browser/record_replay:impl",
@@ -16,17 +16,17 @@ Reason: the BSD set changes lines this patch uses as context; the
        "//chrome/browser/sharing_hub",
        "//chrome/browser/sharing_hub:impl",
        "//chrome/browser/smart_card",
-@@ -2657,7 +2656,6 @@ source_set("browser") {
-       "//chrome/browser/ui/waap:window_metrics_manager",
-       "//chrome/browser/ui/web_applications:impl",
+@@ -3207,7 +3206,6 @@ source_set("browser") {
+       "//chrome/browser/ui/webui/access_code_cast",
+       "//chrome/browser/ui/webui/access_code_cast:impl",
        "//chrome/browser/ui/webui/app_service_internals",
 -      "//chrome/browser/ui/webui/autofill_ml_internals",
+       "//chrome/browser/ui/webui/bookmarks",
+       "//chrome/browser/ui/webui/browser_command",
        "//chrome/browser/ui/webui/color_pipeline_internals",
-       "//chrome/browser/ui/webui/commerce",
-       "//chrome/browser/ui/webui/commerce:impl",
 --- a/chrome/browser/accessibility/BUILD.gn
 +++ b/chrome/browser/accessibility/BUILD.gn
-@@ -59,7 +59,6 @@ source_set("accessibility") {
+@@ -69,7 +69,6 @@ source_set("accessibility") {
      public_deps += [
        "//chrome/browser/accessibility/live_caption",
        "//chrome/browser/profiles:profile_manager",
@@ -34,7 +34,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "//components/live_caption",
        "//components/pref_registry",
        "//ui/accessibility/platform",
-@@ -88,8 +87,6 @@ source_set("impl") {
+@@ -98,8 +97,6 @@ source_set("impl") {
  
    if (!is_android) {
      sources += [
@@ -42,16 +42,16 @@ Reason: the BSD set changes lines this patch uses as context; the
 -      "ax_main_node_annotator_controller_factory.cc",
        "embedded_a11y_extension_loader.cc",
        "invert_bubble_prefs.cc",
-       "page_colors_controller.cc",
-@@ -99,7 +96,6 @@ source_set("impl") {
+       "page_colors_controller_factory.cc",
+@@ -108,7 +105,6 @@ source_set("impl") {
        "//chrome/browser/accessibility/live_caption:impl",
        "//chrome/browser/extensions",
        "//chrome/browser/on_device_translation",
 -      "//chrome/browser/screen_ai:screen_ai_service_router_factory",
-       "//chrome/browser/ui",
        "//chrome/browser/ui/browser_window",
        "//chrome/browser/ui/views/frame:browser_view_header",
-@@ -246,9 +242,7 @@ if (!is_android) {
+       "//components/live_caption:live_translate",
+@@ -257,9 +253,7 @@ if (!is_android) {
      }
  
      deps += [
@@ -68,9 +68,9 @@ Reason: the BSD set changes lines this patch uses as context; the
      "//chrome/browser/extensions",
      "//chrome/browser/on_device_translation",
 -    "//chrome/browser/screen_ai:screen_ai_service_router_factory",
-     "//chrome/browser/ui",
      "//chrome/browser/ui/browser_window",
      "//components/live_caption",
+     "//components/live_caption:constants",
 --- a/chrome/browser/accessibility/tree_fixing/BUILD.gn
 +++ b/chrome/browser/accessibility/tree_fixing/BUILD.gn
 @@ -63,11 +63,9 @@ source_set("internal") {
@@ -87,23 +87,20 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
 --- a/chrome/browser/actor/actor_keyed_service.cc
 +++ b/chrome/browser/actor/actor_keyed_service.cc
-@@ -870,13 +870,6 @@ bool ActorKeyedService::IsActiveOnTab(co
+@@ -930,10 +930,6 @@ void ActorKeyedService::StopTask(TaskId
+ }
  
- ActorTask* ActorKeyedService::GetTaskFromTab(
-     const tabs::TabInterface& tab) const {
--  tabs::TabHandle handle = tab.GetHandle();
--  for (const auto& [task_id, task] : active_tasks_) {
--    if (task->HasTab(handle)) {
--      return task.get();
--    }
+ ActorTask* ActorKeyedService::GetTask(TaskId task_id) {
+-  auto task = active_tasks_.find(task_id);
+-  if (task != active_tasks_.end()) {
+-    return task->second.get();
 -  }
--
    return nullptr;
  }
  
 --- a/chrome/browser/browser_process.h
 +++ b/chrome/browser/browser_process.h
-@@ -331,8 +331,6 @@ class BrowserProcess {
+@@ -336,8 +336,6 @@ class BrowserProcess {
    virtual void set_usb_system_tray_icon_for_test(
        std::unique_ptr<UsbSystemTrayIcon> icon) = 0;
  
@@ -114,7 +111,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    // Obtain the browser instance of OSCryptAsync, which should be used for data
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -85,7 +85,6 @@
+@@ -86,7 +86,6 @@
  #include "chrome/browser/serial/serial_policy_allowed_ports.h"
  #include "chrome/browser/shell_integration.h"
  #include "chrome/browser/site_isolation/prefs_observer.h"
@@ -122,20 +119,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "chrome/browser/ssl/secure_origin_prefs_observer.h"
  #include "chrome/browser/startup_data.h"
  #include "chrome/browser/status_icons/status_tray.h"
-@@ -261,12 +260,10 @@ void OnLocalStatePrefsLoaded();
- #if BUILDFLAG(IS_CHROMEOS)
- #include "chrome/browser/chromeos/extensions/telemetry/chromeos_telemetry_extensions_browser_api_provider.h"
- #include "chrome/browser/hid/hid_pinned_notification.h"
--#include "chrome/browser/screen_ai/screen_ai_downloader_chromeos.h"
- #include "chrome/browser/usb/usb_pinned_notification.h"
- #include "components/crash/core/app/crashpad.h"
- #elif !BUILDFLAG(IS_ANDROID)
- #include "chrome/browser/hid/hid_status_icon.h"
--#include "chrome/browser/screen_ai/screen_ai_downloader_non_chromeos.h"
- #include "chrome/browser/usb/usb_status_icon.h"
- #include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
- #endif
-@@ -1368,12 +1365,6 @@ GlobalFeatures* BrowserProcessImpl::GetF
+@@ -1405,12 +1404,6 @@ GlobalFeatures* BrowserProcessImpl::GetF
    return features_.get();
  }
  
@@ -148,12 +132,11 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  DownloadRequestLimiter* BrowserProcessImpl::download_request_limiter() {
    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-@@ -1715,11 +1706,6 @@ void BrowserProcessImpl::PreMainMessageL
+@@ -1771,10 +1764,6 @@ void BrowserProcessImpl::PreMainMessageL
    soda_installer_impl_ = std::make_unique<speech::SodaInstallerImplChromeOS>();
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
 -#if !BUILDFLAG(IS_ANDROID)
--  screen_ai_download_ = screen_ai::ScreenAIInstallState::Create();
 -  speech_recognition_small_expert_model_installer_ =
 -      std::make_unique<speech::SpeechRecognitionSmallExpertModelInstaller>();
 -#endif
@@ -162,9 +145,9 @@ Reason: the BSD set changes lines this patch uses as context; the
    bool result = base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir);
 --- a/chrome/browser/browser_process_impl.h
 +++ b/chrome/browser/browser_process_impl.h
-@@ -58,9 +58,6 @@ class SiteIsolationPrefsObserver;
- class SystemNotificationHelper;
- class StartupData;
+@@ -63,9 +63,6 @@ class ActivityReporter;
+ }  // namespace activity_reporter
+ #endif  // !BUILDFLAG(IS_CHROMEOS)
  
 -namespace speech {
 -class SpeechRecognitionSmallExpertModelInstaller;
@@ -172,17 +155,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
  namespace breadcrumbs {
  class ApplicationBreadcrumbsLogger;
-@@ -101,9 +98,6 @@ namespace speech {
- class SodaInstaller;
- }  // namespace speech
- 
--namespace screen_ai {
--class ScreenAIInstallState;
--}  // namespace screen_ai
- 
- namespace supervised_user {
- class DeviceParentalControls;
-@@ -241,8 +235,6 @@ class BrowserProcessImpl : public Browse
+@@ -244,8 +241,6 @@ class BrowserProcessImpl : public Browse
    UsbSystemTrayIcon* usb_system_tray_icon() override;
    void set_usb_system_tray_icon_for_test(
        std::unique_ptr<UsbSystemTrayIcon> icon) override;
@@ -191,14 +164,10 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif
  
    os_crypt_async::OSCryptAsync* os_crypt_async() override;
-@@ -461,12 +453,6 @@ class BrowserProcessImpl : public Browse
+@@ -466,8 +461,6 @@ class BrowserProcessImpl : public Browse
    // to ensure that SodaInstallerImpl gets destructed first.
    std::unique_ptr<speech::SodaInstaller> soda_installer_impl_;
  
--  // Used to download Screen AI on demand and keep track of the library
--  // availability.
--  std::unique_ptr<screen_ai::ScreenAIInstallState> screen_ai_download_;
--
 -  std::unique_ptr<speech::SpeechRecognitionSmallExpertModelInstaller>
 -      speech_recognition_small_expert_model_installer_;
  #endif
@@ -206,16 +175,19 @@ Reason: the BSD set changes lines this patch uses as context; the
    std::unique_ptr<BrowserProcessPlatformPart> platform_part_;
 --- a/chrome/browser/chrome_browser_interface_binders.cc
 +++ b/chrome/browser/chrome_browser_interface_binders.cc
-@@ -91,8 +91,6 @@
+@@ -91,11 +91,7 @@
  
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
      BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
 -#include "chrome/browser/screen_ai/screen_ai_service_router.h"
 -#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
+-#include "chrome/browser/text_detection/text_detection_impl.h"
  #include "chrome/browser/web_applications/sub_apps/sub_apps_service_impl.h"
+-#include "services/shape_detection/public/mojom/textdetection.mojom.h"
  #endif
  
-@@ -387,27 +385,6 @@
+ #if BUILDFLAG(IS_ANDROID)
+@@ -400,33 +396,6 @@
  }
  #endif  // BUILDFLAG(IS_WIN)
  
@@ -239,11 +211,17 @@ Reason: the BSD set changes lines this patch uses as context; the
 -      frame_host->GetProcess()->GetBrowserContext())
 -      ->BindMainContentExtractor(std::move(receiver));
 -}
+-
+-void BindTextDetection(
+-    content::RenderFrameHost* frame_host,
+-    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+-  text_detection::TextDetectionImpl::Create(frame_host, std::move(receiver));
+-}
 -#endif
  
  void BindModelBroker(
      content::RenderFrameHost* frame_host,
-@@ -579,10 +556,6 @@
+@@ -598,12 +567,6 @@
          &web_app::SubAppsServiceImpl::CreateIfAllowed);
    }
  
@@ -251,12 +229,14 @@ Reason: the BSD set changes lines this patch uses as context; the
 -
 -  map->Add<screen_ai::mojom::Screen2xMainContentExtractor>(
 -      &BindScreen2xMainContentExtractor);
+-
+-  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
  #endif
  
  #if BUILDFLAG(IS_WIN)
 --- a/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
 +++ b/chrome/browser/chrome_browser_interface_binders_webui_parts_desktop.cc
-@@ -456,9 +456,6 @@ void PopulateChromeWebUIFrameBindersPart
+@@ -458,9 +458,6 @@ void PopulateChromeWebUIFrameBindersPart
        ::mojom::app_service_internals::AppServiceInternalsPageHandler,
        AppServiceInternalsUI>(map);
  
@@ -268,7 +248,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        access_code_cast::mojom::PageHandlerFactory,
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -1395,6 +1395,7 @@ base::FilePath GetModulePath(std::wstrin
+@@ -1410,6 +1410,7 @@ base::FilePath GetModulePath(std::wstrin
  #endif  // BUILDFLAG(IS_WIN) && !defined(COMPONENT_BUILD) &&
          // !defined(ADDRESS_SANITIZER)
  
@@ -276,7 +256,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  void MaybeAddCondition(
      std::unique_ptr<content::CommitDeferringCondition> maybe_condition,
      std::vector<std::unique_ptr<content::CommitDeferringCondition>>*
-@@ -5692,9 +5693,6 @@ ChromeContentBrowserClient::CreateCommit
+@@ -5803,9 +5804,6 @@ ChromeContentBrowserClient::CreateCommit
        &conditions);
  #endif
  
@@ -288,7 +268,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
 --- a/chrome/browser/component_updater/BUILD.gn
 +++ b/chrome/browser/component_updater/BUILD.gn
-@@ -227,13 +227,6 @@ source_set("impl") {
+@@ -241,13 +241,6 @@ source_set("impl") {
      ]
    }
  
@@ -304,7 +284,7 @@ Reason: the BSD set changes lines this patch uses as context; the
      sources += [ "hyphenation_component_installer.cc" ]
 --- a/chrome/browser/component_updater/registration.cc
 +++ b/chrome/browser/component_updater/registration.cc
-@@ -64,8 +64,6 @@
+@@ -65,8 +65,6 @@
  
  #if BUILDFLAG(IS_ANDROID)
  #include "chrome/browser/component_updater/real_time_url_checks_allowlist_component_installer.h"
@@ -322,58 +302,6 @@ Reason: the BSD set changes lines this patch uses as context; the
 -#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
  
    RegisterCommerceHeuristicsComponent(cus);
- 
---- a/chrome/browser/glic/glic_selection_observer.cc
-+++ b/chrome/browser/glic/glic_selection_observer.cc
-@@ -1269,20 +1269,6 @@ void GlicSelectionObserver::OnAskGeminiW
-   }
- 
-   std::string skill_prompt;
--  auto* tab_interface =
--      tabs::TabInterface::MaybeGetFromContents(web_contents());
--  if (tab_interface) {
--    if (auto* observer = skills::SkillsUpdateObserver::From(tab_interface)) {
--      if (const auto* list = observer->contextual_skills()) {
--        for (const auto& s : list->skills()) {
--          if (s.id() == skill.id) {
--            skill_prompt = s.prompt();
--            break;
--          }
--        }
--      }
--    }
--  }
- 
-   if (skill_prompt.empty()) {
-     Profile* profile =
-@@ -1303,28 +1289,6 @@ void GlicSelectionObserver::OnAskGeminiW
- std::vector<GlicSelectionWidgetDelegate::SkillOption>
- GlicSelectionObserver::GetContextualSkills() {
-   std::vector<GlicSelectionWidgetDelegate::SkillOption> result;
--  if (!features::kGlicSelectionPromptSkills.Get()) {
--    return result;
--  }
--  auto* tab_interface =
--      tabs::TabInterface::MaybeGetFromContents(web_contents());
--  if (!tab_interface) {
--    return result;
--  }
--  auto* observer = skills::SkillsUpdateObserver::From(tab_interface);
--  if (!observer) {
--    return result;
--  }
--  const auto* list = observer->contextual_skills();
--  if (!list) {
--    return result;
--  }
--  for (const auto& skill : list->skills()) {
--    if (!skill.id().empty() && !skill.name().empty()) {
--      result.emplace_back(
--          skills::Skill(skill.id(), skill.name(), skill.icon(), ""));
--    }
--  }
-   return result;
- }
  
 --- a/chrome/browser/glic/host/glic_skills_manager_impl.cc
 +++ b/chrome/browser/glic/host/glic_skills_manager_impl.cc
@@ -419,113 +347,45 @@ Reason: the BSD set changes lines this patch uses as context; the
  void GlicSkillsClientSession::NotifyContextualSkillsChanged(
 --- a/chrome/browser/navigation_predictor/navigation_predictor.cc
 +++ b/chrome/browser/navigation_predictor/navigation_predictor.cc
-@@ -18,8 +18,6 @@
- #include "base/time/default_tick_clock.h"
- #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service.h"
- #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service_factory.h"
--#include "chrome/browser/navigation_predictor/preloading_model_keyed_service.h"
--#include "chrome/browser/navigation_predictor/preloading_model_keyed_service_factory.h"
- #include "chrome/browser/preloading/preloading_prefs.h"
+@@ -16,8 +16,6 @@
+ #include "base/metrics/field_trial_params.h"
+ #include "base/rand_util.h"
+ #include "base/system/sys_info.h"
+-#include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service.h"
+-#include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service_factory.h"
  #include "chrome/browser/profiles/profile.h"
  #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
-@@ -105,15 +103,8 @@ base::TimeDelta MLModelExecutionTimerSta
-       blink::features::kPreloadingModelTimerStartDelay.Get());
+ #include "content/public/browser/navigation_handle.h"
+@@ -96,6 +94,7 @@ int GetLinearBucketForRatioArea(int valu
+   return ukm::GetLinearBucketMin(static_cast<int64_t>(value), 5);
  }
- 
--base::TimeDelta MLModelExecutionTimerInterval() {
--  return base::Milliseconds(
--      blink::features::kPreloadingModelTimerInterval.Get());
--}
--
--base::TimeDelta MLModelMaxHoverTime() {
--  return blink::features::kPreloadingModelMaxHoverTime.Get();
--}
  
 +[[maybe_unused]]
- void RecordMetricsForModelTraining(
-     const PreloadingModelKeyedService::Inputs& inputs,
-     ukm::SourceId ukm_source,
-@@ -415,80 +406,6 @@ void NavigationPredictor::ProcessPointer
- }
+ bool MaySendTraffic() {
+   // TODO(b/290223353): Due to concerns about the amount of traffic this feature
+   // would create on desktop, we'll just enable for a random sample of clients.
+@@ -280,21 +279,6 @@ void NavigationPredictor::ReportNewAncho
+     anchors_.erase(anchor_id);
+   }
  
- void NavigationPredictor::OnMLModelExecutionTimerFired() {
--  // Check whether preloading is enabled or not.
--  Profile* profile =
--      Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
--  if (prefetch::IsSomePreloadingEnabled(*profile->GetPrefs()) !=
--      content::PreloadingEligibility::kEligible) {
--    return;
--  }
+-  if (!new_predictions.empty() && MaySendTraffic()) {
+-    NavigationPredictorKeyedService* service =
+-        NavigationPredictorKeyedServiceFactory::GetForProfile(
+-            Profile::FromBrowserContext(
+-                render_frame_host().GetBrowserContext()));
+-    CHECK(service, base::NotFatalUntil::M161);
+-    content::WebContents* web_contents =
+-        content::WebContents::FromRenderFrameHost(&render_frame_host());
 -
--  // Execute the model.
--  PreloadingModelKeyedService* model_service =
--      PreloadingModelKeyedServiceFactory::GetForProfile(profile);
--  if (!model_service) {
--    return;
--  }
--
--  if (!ml_model_candidate_.has_value()) {
--    return;
--  }
--  auto it = anchors_.find(ml_model_candidate_.value());
--  if (it == anchors_.end()) {
--    return;
--  }
--
--  AnchorElementData& anchor = it->second;
--
--  PreloadingModelKeyedService::Inputs inputs;
--  inputs.contains_image = anchor.contains_image;
--  inputs.font_size = anchor.font_size;
--  inputs.has_text_sibling = anchor.has_text_sibling;
--  inputs.is_bold = anchor.is_bold_font;
--  inputs.is_in_iframe = anchor.is_in_iframe;
--  inputs.is_url_incremented_by_one = anchor.is_url_incremented_by_one;
--  inputs.navigation_start_to_link_logged =
--      anchor.first_report_timestamp - navigation_start_;
--  auto path_info = GetUrlPathLengthDepthAndHash(anchor.target_url);
--  inputs.path_length = path_info.path_length;
--  inputs.path_depth = path_info.path_depth;
--  inputs.percent_clickable_area = anchor.ratio_area;
--  inputs.percent_vertical_distance =
--      static_cast<int>(anchor.ratio_distance_root_top * 100);
--
--  inputs.is_same_host = anchor.is_same_host;
--  auto to_timedelta = [this](std::optional<base::TimeTicks> ts) {
--    return ts.has_value() ? NowTicks() - ts.value() : base::TimeDelta();
--  };
--  // TODO(329691634): Using the real viewport entry time for
--  // `entered_viewport_to_left_viewport` produces low quality results.
--  // We could remove it from the model, if we can't get this to be useful.
--  inputs.entered_viewport_to_left_viewport = base::TimeDelta();
--  inputs.hover_dwell_time = to_timedelta(anchor.pointer_over_timestamp);
--  inputs.pointer_hovering_over_count = anchor.pointer_hovering_over_count;
--  if (model_score_callback_) {
--    std::move(model_score_callback_).Run(inputs);
--  }
--
--  content::PreloadingData* preloading_data =
--      content::PreloadingData::GetOrCreateForWebContents(
--          content::WebContents::FromRenderFrameHost(&render_frame_host()));
--  preloading_data->OnPreloadingHeuristicsModelInput(
--      anchor.target_url,
--      base::BindOnce(&RecordMetricsForModelTraining, inputs,
--                     render_frame_host().GetPageUkmSourceId()));
--  model_service->Score(
--      &scoring_model_task_tracker_, inputs,
--      base::BindOnce(&NavigationPredictor::OnPreloadingHeuristicsModelDone,
--                     weak_ptr_factory_.GetWeakPtr(), anchor.target_url));
--
--  if (inputs.hover_dwell_time < MLModelMaxHoverTime() &&
--      !ml_model_execution_timer_.IsRunning()) {
--    ml_model_execution_timer_.Start(
--        FROM_HERE, MLModelExecutionTimerInterval(),
--        base::BindOnce(&NavigationPredictor::OnMLModelExecutionTimerFired,
--                       base::Unretained(this)));
+-    service->OnPredictionUpdated(
+-        web_contents, document_url,
+-        NavigationPredictorKeyedService::PredictionSource::
+-            kAnchorElementsParsedFromWebPage,
+-        new_predictions);
 -  }
  }
  
- void NavigationPredictor::SetModelScoreCallbackForTesting(
+ // static
 --- a/chrome/browser/page_content_annotations/page_content_annotations_service_factory.cc
 +++ b/chrome/browser/page_content_annotations/page_content_annotations_service_factory.cc
 @@ -62,6 +62,7 @@ bool IsEphemeralProfile(Profile* profile
@@ -616,13 +476,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  void PasswordChangeDelegateImpl::OnLoginStateCheckedWithoutPIResult(
 --- a/chrome/browser/pdf/BUILD.gn
 +++ b/chrome/browser/pdf/BUILD.gn
-@@ -251,10 +251,7 @@ if (!is_android) {
+@@ -250,12 +250,9 @@ if (!is_android) {
        deps += [
          "//chrome/browser/download:test_support",
          "//chrome/browser/permissions",
 -        "//chrome/browser/screen_ai:screen_ai_install_state",
 -        "//chrome/browser/screen_ai:screen_ai_service_router_factory",
          "//chrome/browser/ui:browser_manager_service",
+         "//chrome/common/extensions/api",
+         "//extensions/browser:test_support",
 -        "//services/screen_ai/public/cpp:utilities",
          "//ui/accessibility:test_support",
        ]
@@ -662,7 +524,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "chrome/browser/permissions/pref_based_quiet_permission_ui_selector.h"
  #include "chrome/browser/permissions/quiet_notification_permission_ui_config.h"
  #include "chrome/browser/permissions/system/system_permission_settings.h"
-@@ -554,8 +553,6 @@ ChromePermissionsClient::CreatePermissio
+@@ -556,8 +555,6 @@ ChromePermissionsClient::CreatePermissio
  #endif
    selectors.emplace_back(std::make_unique<PrefBasedQuietPermissionUiSelector>(
        Profile::FromBrowserContext(browser_context)));
@@ -671,7 +533,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    return selectors;
  }
  
-@@ -577,8 +574,6 @@ void ChromePermissionsClient::OnPromptRe
+@@ -579,8 +576,6 @@ void ChromePermissionsClient::OnPromptRe
  
    Profile* profile =
        Profile::FromBrowserContext(web_contents->GetBrowserContext());
@@ -703,7 +565,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
 --- a/chrome/browser/permissions/prediction_service/permissions_ai_ui_selector.cc
 +++ b/chrome/browser/permissions/prediction_service/permissions_ai_ui_selector.cc
-@@ -810,7 +810,7 @@ void PermissionsAiUiSelector::ExecuteOnD
+@@ -812,7 +812,7 @@ void PermissionsAiUiSelector::ExecuteOnD
      ModelExecutionData model_data) {
    VLOG(1) << "[PermissionsAI] ExecuteOnDeviceAivXModel";
    PredictionModelHandlerProvider* prediction_model_handler_provider =
@@ -714,7 +576,7 @@ Reason: the BSD set changes lines this patch uses as context; the
          model_data.request_metadata.request_type;
 --- a/chrome/browser/prefs/BUILD.gn
 +++ b/chrome/browser/prefs/BUILD.gn
-@@ -389,7 +389,6 @@ source_set("impl") {
+@@ -398,7 +398,6 @@ source_set("impl") {
        "//chrome/browser/desktop_to_mobile_promos:utils",
        "//chrome/browser/device_identity",
        "//chrome/browser/new_tab_page",
@@ -724,7 +586,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "//chrome/browser/sharing_hub",
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -1788,9 +1788,6 @@ void RegisterLocalState(PrefRegistrySimp
+@@ -1983,9 +1983,6 @@ void RegisterLocalState(PrefRegistrySimp
    DeviceOAuth2TokenStoreDesktop::RegisterPrefs(registry);
  #endif
  
@@ -736,7 +598,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    PlatformAuthPolicyObserver::RegisterPrefs(registry);
 --- a/chrome/browser/profiles/BUILD.gn
 +++ b/chrome/browser/profiles/BUILD.gn
-@@ -916,7 +916,6 @@ source_set("profiles_extra_parts_impl")
+@@ -957,7 +957,6 @@ source_set("profiles_extra_parts_impl")
    } else {
      deps += [
        "//chrome/browser/accessibility/phrase_segmentation",
@@ -744,7 +606,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "//chrome/browser/apps/app_service",
        "//chrome/browser/autofill",
        "//chrome/browser/badging",
-@@ -931,7 +930,6 @@ source_set("profiles_extra_parts_impl")
+@@ -971,7 +970,6 @@ source_set("profiles_extra_parts_impl")
        "//chrome/browser/profile_resetter",
        "//chrome/browser/record_replay",
        "//chrome/browser/record_replay:impl",
@@ -754,31 +616,15 @@ Reason: the BSD set changes lines this patch uses as context; the
        "//chrome/browser/sharing_hub",
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -134,7 +134,6 @@
- #include "chrome/browser/metrics/profile_metrics_service_factory.h"
- #include "chrome/browser/metrics/variations/google_groups_manager_factory.h"
- #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service_factory.h"
--#include "chrome/browser/navigation_predictor/preloading_model_keyed_service_factory.h"
- #include "chrome/browser/navigation_predictor/search_engine_preconnector.h"
- #include "chrome/browser/navigation_predictor/search_engine_preconnector_keyed_service_factory.h"
- #include "chrome/browser/net/dns_probe_service_factory.h"
-@@ -395,7 +394,6 @@
+@@ -397,7 +397,6 @@
  #include "chrome/browser/record_replay/task_parameters_extractor_factory.h"
  #include "chrome/browser/record_replay/task_service_factory.h"
  #include "chrome/browser/record_replay/task_store_factory.h"
 -#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
- #include "chrome/browser/search/instant_service_factory.h"
  #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service_factory.h"
  #include "chrome/browser/speech/speech_recognition_client_browser_interface_factory.h"
-@@ -1185,7 +1183,6 @@ void ChromeBrowserMainExtraPartsProfiles
- #if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
-   net::ServerCertificateDatabaseServiceFactory::GetInstance();
- #endif
--  PreloadingModelKeyedServiceFactory::GetInstance();
- #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-   HistorySyncOptinServiceFactory::GetInstance();
-   ProfileManagementDisclaimerServiceFactory::GetInstance();
-@@ -1248,9 +1245,6 @@ void ChromeBrowserMainExtraPartsProfiles
+ #include "chrome/browser/speech/speech_recognition_service_factory.h"
+@@ -1228,9 +1227,6 @@ void ChromeBrowserMainExtraPartsProfiles
    // TODO(b/502297163): Implement for Android.
    OneTimePermissionsTrackerFactory::GetInstance();
  #endif
@@ -788,7 +634,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    OptimizationGuideGlobalStateHolderKeyedServiceFactory::GetInstance();
    OptimizationGuideKeyedServiceFactory::GetInstance();
    origin_gating::OriginGatingServiceFactory::GetInstance();
-@@ -1348,7 +1342,6 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -1326,7 +1322,6 @@ void ChromeBrowserMainExtraPartsProfiles
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
    policy::UserPolicyOidcSigninServiceFactory::GetInstance();
  #endif
@@ -796,7 +642,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    PredictionServiceFactory::GetInstance();
    predictors::AutocompleteActionPredictorFactory::GetInstance();
    predictors::LoadingPredictorFactory::GetInstance();
-@@ -1432,10 +1425,6 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -1410,10 +1405,6 @@ void ChromeBrowserMainExtraPartsProfiles
    SafetyHubMenuNotificationServiceFactory::GetInstance();
  #if !BUILDFLAG(IS_ANDROID)
    SafetyHubHatsServiceFactory::GetInstance();
@@ -807,7 +653,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif
  #if BUILDFLAG(IS_CHROMEOS)
    if (ash::features::IsScannerEnabled()) {
-@@ -1559,7 +1548,6 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -1540,7 +1531,6 @@ void ChromeBrowserMainExtraPartsProfiles
    TopSitesFactory::GetInstance();
    translate::TranslateRankerFactory::GetInstance();
  #if !BUILDFLAG(IS_ANDROID)
@@ -817,7 +663,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    ttc::TtcKeyedServiceFactory::GetInstance();
 --- a/chrome/browser/profiles/off_the_record_profile_impl.cc
 +++ b/chrome/browser/profiles/off_the_record_profile_impl.cc
-@@ -229,11 +229,6 @@ void OffTheRecordProfileImpl::Init() {
+@@ -241,11 +241,6 @@ void OffTheRecordProfileImpl::Init() {
    // AccessibilityLabelsService has a default prefs behavior in incognito.
    AccessibilityLabelsService::InitOffTheRecordPrefs(this);
  
@@ -831,7 +677,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    // System Profile.
 --- a/chrome/browser/profiles/profile_impl.cc
 +++ b/chrome/browser/profiles/profile_impl.cc
-@@ -923,11 +923,6 @@ void ProfileImpl::DoFinalInit(CreateMode
+@@ -935,33 +935,8 @@ void ProfileImpl::DoFinalInit(CreateMode
    // The password settings service needs to start listening to settings
    // changes from Google Mobile Services, as early as possible.
    PasswordManagerSettingsServiceFactory::GetForProfile(this);
@@ -842,30 +688,32 @@ Reason: the BSD set changes lines this patch uses as context; the
 -  }
  #endif  // BUILDFLAG(IS_ANDROID)
  
-   // The announcement notification  service might not be available for some
---- a/chrome/browser/profiles/profile_manager.cc
-+++ b/chrome/browser/profiles/profile_manager.cc
-@@ -51,7 +51,6 @@
- #include "chrome/browser/buildflags.h"
- #include "chrome/browser/lifetime/application_lifetime.h"
- #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service_factory.h"
--#include "chrome/browser/navigation_predictor/preloading_model_keyed_service_factory.h"
- #include "chrome/browser/prefs/incognito_mode_prefs.h"
- #include "chrome/browser/profiles/delete_profile_helper.h"
- #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
-@@ -1603,9 +1602,6 @@ void ProfileManager::DoFinalInitForServi
-   // Ensure NavigationPredictorKeyedService is started.
-   NavigationPredictorKeyedServiceFactory::GetForProfile(profile);
+-  if (features::IsLazyOptimizationGuideModelsEnabled() && IsRegularProfile()) {
+-    // Warm up Optimization Guide model services after startup so that model
+-    // observers register and downloads start soon after startup, without
+-    // blocking profile creation. Guest and OTR profiles skip this warmup on
+-    // purpose so these services are created on first use there.
+-    AfterStartupTaskUtils::PostTask(
+-        FROM_HERE, content::GetUIThreadTaskRunner({}),
+-        base::BindOnce(
+-            [](base::WeakPtr<Profile> profile) {
+-              if (!profile || profile->ShutdownStarted()) {
+-                return;
+-              }
+-              AutocompleteScoringModelServiceFactory::GetForProfile(
+-                  profile.get());
+-              OnDeviceTailModelServiceFactory::GetForProfile(profile.get());
+-              PredictionModelHandlerProviderFactory::GetForBrowserContext(
+-                  profile.get());
+-            },
+-            GetWeakPtr()));
+-  }
  
--  // Ensure PreloadingModelKeyedService is started.
--  PreloadingModelKeyedServiceFactory::GetForProfile(profile);
--
-   IdentityManagerFactory::GetForProfile(profile)->OnNetworkInitialized();
-   AccountReconcilorFactory::GetForProfile(profile);
- #if BUILDFLAG(IS_ANDROID)
+   if (features::IsLazyAfterStartupKeyedServicesEnabled() &&
+       IsRegularProfile()) {
 --- a/chrome/browser/resources/pdf/pdf_viewer.html
 +++ b/chrome/browser/resources/pdf/pdf_viewer.html
-@@ -102,10 +102,6 @@ import {AnnotationMode} from './constant
+@@ -107,10 +107,6 @@ import {AnnotationMode} from './constant
        </cr-page-selector>
      ` : ''}
    </if>
@@ -876,9 +724,41 @@ Reason: the BSD set changes lines this patch uses as context; the
  </div>
  
  ${this.showErrorDialog ? html`<viewer-error-dialog id="error-dialog">
+--- a/chrome/browser/resources/pdf/pdf_viewer.ts
++++ b/chrome/browser/resources/pdf/pdf_viewer.ts
+@@ -27,7 +27,6 @@ import './elements/viewer_save_to_drive_
+ import './elements/viewer_toolbar.js';
+ 
+ import {PdfHelpBubbleProxyImpl} from 'chrome://resources/cr_components/help_bubble/pdf_help_bubble_proxy.js';
+-import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+ import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
+ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ import type {LoadTimeDataRaw} from 'chrome://resources/js/load_time_data.js';
+@@ -242,7 +241,6 @@ export interface PdfViewerElement {
+     scroller: HTMLElement,
+     sizer: HTMLElement,
+     toolbar: ViewerToolbarElement,
+-    searchifyProgress: CrToastElement,
+   };
+ }
+ 
+@@ -1220,13 +1218,6 @@ export class PdfViewerElement extends Pd
+         this.hasSearchifyText_ = true;
+         return;
+       case 'showSearchifyInProgress':
+-        if ((data as unknown as {
+-              show: boolean,
+-            }).show) {
+-          this.$.searchifyProgress.show();
+-        } else {
+-          this.$.searchifyProgress.hide();
+-        }
+         return;
+       // <if expr="enable_pdf_ink2">
+       case 'startInkStroke':
 --- a/chrome/browser/skills/BUILD.gn
 +++ b/chrome/browser/skills/BUILD.gn
-@@ -62,13 +62,9 @@ source_set("public") {
+@@ -63,13 +63,9 @@ source_set("public") {
  source_set("ui") {
    sources = [
      "skills_dialog_launcher.cc",
@@ -894,7 +774,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    }
 --- a/chrome/browser/speech/chrome_speech_recognition_service.cc
 +++ b/chrome/browser/speech/chrome_speech_recognition_service.cc
-@@ -59,18 +59,6 @@ ChromeSpeechRecognitionService::ChromeSp
+@@ -60,18 +60,6 @@ ChromeSpeechRecognitionService::ChromeSp
      soda_installer_observer_.Observe(soda_installer);
    }
  
@@ -913,7 +793,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }
  
  ChromeSpeechRecognitionService::~ChromeSpeechRecognitionService() = default;
-@@ -98,42 +86,6 @@ void ChromeSpeechRecognitionService::Bin
+@@ -99,42 +87,6 @@ void ChromeSpeechRecognitionService::Bin
      options->language = language_name;
    }
  
@@ -958,7 +838,7 @@ Reason: the BSD set changes lines this patch uses as context; the
                       std::move(callback));
 --- a/chrome/browser/speech/speech_recognition_client_browser_interface.cc
 +++ b/chrome/browser/speech/speech_recognition_client_browser_interface.cc
-@@ -67,15 +67,6 @@ SpeechRecognitionClientBrowserInterface:
+@@ -75,15 +75,6 @@ SpeechRecognitionClientBrowserInterface:
    if (speech::SodaInstaller::GetInstance()) {
      soda_installer_observation_.Observe(speech::SodaInstaller::GetInstance());
    }
@@ -974,7 +854,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    MaybeTriggerModelInstall();
  }
  
-@@ -162,24 +153,6 @@ void SpeechRecognitionClientBrowserInter
+@@ -186,24 +177,6 @@ void SpeechRecognitionClientBrowserInter
  #if !BUILDFLAG(IS_CHROMEOS)
    if (base::FeatureList::IsEnabled(
            media::kLiveCaptionSpeechRecognitionSmallExpertModel)) {
@@ -999,7 +879,7 @@ Reason: the BSD set changes lines this patch uses as context; the
      return;
    }
  #endif
-@@ -207,10 +180,7 @@ void SpeechRecognitionClientBrowserInter
+@@ -231,10 +204,7 @@ void SpeechRecognitionClientBrowserInter
  #if !BUILDFLAG(IS_CHROMEOS)
    if (base::FeatureList::IsEnabled(
            media::kLiveCaptionSpeechRecognitionSmallExpertModel)) {
@@ -1010,7 +890,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    } else if (!speech::SodaInstaller::GetInstance()) {
      return;
    }
-@@ -232,15 +202,6 @@ void SpeechRecognitionClientBrowserInter
+@@ -250,15 +220,6 @@ void SpeechRecognitionClientBrowserInter
  #if !BUILDFLAG(IS_CHROMEOS)
    if (base::FeatureList::IsEnabled(
            media::kLiveCaptionSpeechRecognitionSmallExpertModel)) {
@@ -1026,24 +906,6 @@ Reason: the BSD set changes lines this patch uses as context; the
    } else {
      if (speech::SodaInstaller::GetInstance()) {
        is_installed = speech::SodaInstaller::GetInstance()->IsSodaInstalled(
---- a/chrome/browser/ui/BUILD.gn
-+++ b/chrome/browser/ui/BUILD.gn
-@@ -2438,7 +2438,6 @@ static_library("ui") {
-       "//chrome/browser/lens/region_search",
-       "//chrome/browser/reading_list",
-       "//chrome/browser/safe_browsing",
--      "//chrome/browser/screen_ai:screen_ai_service_router_factory",
-       "//chrome/browser/smart_card",
-       "//chrome/browser/support_tool",
-       "//chrome/browser/tab_group_sync:utils",
-@@ -3934,7 +3933,6 @@ static_library("ui") {
-       "//chrome/browser/ui/views/zoom",
-       "//chrome/browser/ui/webauthn:impl",
-       "//chrome/browser/ui/webui/app_service_internals",
--      "//chrome/browser/ui/webui/autofill_ml_internals",
-       "//chrome/browser/ui/webui/side_panel/customize_chrome",
-       "//chrome/browser/ui/window_metadata",
-       "//chrome/browser/ui/window_name_prompt",
 --- a/chrome/browser/ui/pdf/BUILD.gn
 +++ b/chrome/browser/ui/pdf/BUILD.gn
 @@ -6,7 +6,6 @@ import("//pdf/features.gni")
@@ -1107,7 +969,7 @@ Reason: the BSD set changes lines this patch uses as context; the
                            const std::u16string& text);
 --- a/chrome/browser/ui/tabs/public/tab_features.h
 +++ b/chrome/browser/ui/tabs/public/tab_features.h
-@@ -220,12 +220,6 @@
+@@ -287,12 +287,6 @@
  class WindowManagementContentSettingObserver;
  }  // namespace web_app
  
@@ -1120,9 +982,9 @@ Reason: the BSD set changes lines this patch uses as context; the
  namespace sync_sessions {
  class SyncSessionsRouterTabHelper;
  }  // namespace sync_sessions
-@@ -779,10 +773,6 @@
-   std::unique_ptr<contextual_tasks::ContextualTasksTabVisitTracker>
-       contextual_tasks_tab_visit_tracker_;
+@@ -847,10 +841,6 @@
+   std::unique_ptr<contextual_tasks::SearchJourneyTabFeature>
+       search_journey_tab_feature_;
  
 -#if !BUILDFLAG(IS_ANDROID)
 -  std::unique_ptr<skills::SkillsUpdateObserver> skills_update_observer_;
@@ -1133,7 +995,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        desktop_session_duration_observer_;
 --- a/chrome/browser/ui/tabs/tab_features.cc
 +++ b/chrome/browser/ui/tabs/tab_features.cc
-@@ -506,11 +506,6 @@ void TabFeatures::Init(TabInterface& tab
+@@ -735,11 +735,6 @@ void TabFeatures::Init(TabInterface& tab
            GetUserDataFactory().CreateInstance<actor::ui::ActorUiTabController>(
                tab, tab, actor::ActorKeyedService::Get(profile));
      }
@@ -1145,7 +1007,7 @@ Reason: the BSD set changes lines this patch uses as context; the
    }  // IsInNormalWindow() end.
  
    if (base::FeatureList::IsEnabled(features::kGlicActor)) {
-@@ -814,10 +809,6 @@ void TabFeatures::Init(TabInterface& tab
+@@ -1070,10 +1065,6 @@ void TabFeatures::Init(TabInterface& tab
    }
  #endif
  
@@ -1158,7 +1020,7 @@ Reason: the BSD set changes lines this patch uses as context; the
          std::make_unique<indigo::IndigoPageActionController>(
 --- a/chrome/browser/ui/views/user_education/browser_user_education_service.cc
 +++ b/chrome/browser/ui/views/user_education/browser_user_education_service.cc
-@@ -1082,40 +1082,6 @@ void MaybeRegisterChromeFeaturePromos(
+@@ -1177,40 +1177,6 @@ void MaybeRegisterChromeFeaturePromos(
                         "Triggered when the PDF Viewer opens.")));
  #endif  // BUILDFLAG(ENABLE_PDF_INK2)
  
@@ -1201,17 +1063,17 @@ Reason: the BSD set changes lines this patch uses as context; the
    registry.RegisterFeature(std::move(
 --- a/chrome/browser/ui/webui/BUILD.gn
 +++ b/chrome/browser/ui/webui/BUILD.gn
-@@ -114,7 +114,6 @@ source_set("configs") {
-       "//chrome/browser/actor/ui:actor_overlay_web_view",
+@@ -116,7 +116,6 @@ source_set("configs") {
+       "//chrome/browser/ui/tabs/tab_group_home",
        "//chrome/browser/ui/webui/access_code_cast",
        "//chrome/browser/ui/webui/app_service_internals",
 -      "//chrome/browser/ui/webui/autofill_ml_internals",
        "//chrome/browser/ui/webui/color_pipeline_internals",
+       "//chrome/browser/ui/webui/commerce",
        "//chrome/browser/ui/webui/critical_actions",
-       "//chrome/browser/ui/webui/infobar_internals",
 --- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
 +++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
-@@ -354,7 +354,6 @@ void RegisterChromeWebUIConfigs() {
+@@ -366,7 +366,6 @@ void RegisterChromeWebUIConfigs() {
    map.AddWebUIConfig(std::make_unique<media_router::AccessCodeCastUIConfig>());
    map.AddWebUIConfig(std::make_unique<actor::ui::ActorOverlayUIConfig>());
    map.AddWebUIConfig(std::make_unique<AppServiceInternalsUIConfig>());
@@ -1221,15 +1083,15 @@ Reason: the BSD set changes lines this patch uses as context; the
    map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
 --- a/chrome/browser/ui/webui/settings/BUILD.gn
 +++ b/chrome/browser/ui/webui/settings/BUILD.gn
-@@ -62,7 +62,6 @@ source_set("settings") {
-     "//chrome/browser/permissions/system",
+@@ -66,7 +66,6 @@ source_set("settings") {
      "//chrome/browser/profile_resetter",
+     "//chrome/browser/profile_resetter:profile_reset_report_proto",
      "//chrome/browser/profiles:profile",
 -    "//chrome/browser/screen_ai:screen_ai_install_state",
+     "//chrome/browser/speech",
      "//chrome/browser/themes",
      "//chrome/browser/ui/safety_hub",
-     "//chrome/browser/ui/search_engines",
-@@ -680,7 +679,6 @@ if (!is_android) {
+@@ -711,7 +710,6 @@ if (!is_android) {
        ]
        deps += [
          "//chrome/browser/profiles",
@@ -1336,9 +1198,131 @@ Reason: the BSD set changes lines this patch uses as context; the
  };
  
  }  // namespace settings
+--- a/chrome/browser/ui/webui/settings/captions_handler.cc
++++ b/chrome/browser/ui/webui/settings/captions_handler.cc
+@@ -118,19 +118,6 @@ void CaptionsHandler::OnJavascriptAllowe
+   if (soda_available_) {
+     speech::SodaInstaller::GetInstance()->AddObserver(this);
+   }
+-  if (base::FeatureList::IsEnabled(
+-          media::kLiveCaptionSpeechRecognitionSmallExpertModel) &&
+-      g_browser_process &&
+-      g_browser_process->speech_recognition_small_expert_model_installer()) {
+-    small_expert_model_observation_.Reset();
+-    small_expert_model_observation_.Observe(
+-        g_browser_process->speech_recognition_small_expert_model_installer());
+-    speech::SpeechRecognitionSmallExpertModelInstaller::
+-        SpeechRecognitionSmallExpertModelState state =
+-            g_browser_process->speech_recognition_small_expert_model_installer()
+-                ->GetSpeechRecognitionSmallExpertModelState();
+-    OnSpeechRecognitionSmallExpertModelStateChanged(state);
+-  }
+ }
+ 
+ void CaptionsHandler::OnJavascriptDisallowed() {
+@@ -331,23 +318,12 @@ void CaptionsHandler::OnSodaInstallClean
+ void CaptionsHandler::HandleInstallSpeechRecognitionSmallExpertModel(
+     const base::ListValue& /*args*/) {
+   AllowJavascript();
+-  Profile* profile = Profile::FromWebUI(web_ui());
+-  if (profile && g_browser_process &&
+-      g_browser_process->speech_recognition_small_expert_model_installer()) {
+-    g_browser_process->speech_recognition_small_expert_model_installer()
+-        ->InstallSpeechRecognitionSmallExpertModel(profile);
+-  }
+ }
+ 
+ void CaptionsHandler::HandleDeleteSpeechRecognitionSmallExpertModel(
+     const base::ListValue& /*args*/) {
+   AllowJavascript();
+   weak_factory_.InvalidateWeakPtrs();
+-  if (g_browser_process &&
+-      g_browser_process->speech_recognition_small_expert_model_installer()) {
+-    g_browser_process->speech_recognition_small_expert_model_installer()
+-        ->UninstallSpeechRecognitionSmallExpertModel();
+-  }
+ }
+ 
+ void CaptionsHandler::OnSpeechRecognitionSmallExpertModelProgress(
+@@ -414,75 +390,9 @@ void CaptionsHandler::OnSpeechRecognitio
+           ? 100
+           : 0;
+ 
+-  if (state == speech::SpeechRecognitionSmallExpertModelInstaller::
+-                   SpeechRecognitionSmallExpertModelState::kInstalled) {
+-    // Immediately notify WebUI so UI transitions to installed state instantly.
+     FireWebUIListener("speech-recognition-small-expert-model-state-changed",
+                       base::Value(state_str), base::Value(progress),
+                       base::Value(""), base::Value(""), base::Value(""));
+-
+-    auto* installer =
+-        g_browser_process
+-            ? g_browser_process
+-                  ->speech_recognition_small_expert_model_installer()
+-            : nullptr;
+-    base::FilePath model_dir =
+-        installer ? installer->GetSpeechRecognitionSmallExpertModelPath()
+-                  : base::FilePath();
+-
+-    if (model_dir.empty() || !model_dir.IsAbsolute()) {
+-      return;
+-    }
+-    base::ThreadPool::PostTaskAndReplyWithResult(
+-        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+-        base::BindOnce(
+-            [](const base::FilePath& path) -> int64_t {
+-              if (base::DirectoryExists(path)) {
+-                return base::ComputeDirectorySize(path);
+-              }
+-              std::optional<int64_t> size = base::GetFileSize(path);
+-              if (size.has_value()) {
+-                return size.value();
+-              }
+-              return 0;
+-            },
+-            model_dir),
+-        base::BindOnce(
+-            [](base::WeakPtr<CaptionsHandler> handler, std::string state_str,
+-               int progress, int64_t size_bytes) {
+-              if (!handler) {
+-                return;
+-              }
+-              if (!handler->IsJavascriptAllowed()) {
+-                return;
+-              }
+-              auto* installer =
+-                  g_browser_process
+-                      ? g_browser_process
+-                            ->speech_recognition_small_expert_model_installer()
+-                      : nullptr;
+-              if (!installer ||
+-                  installer->GetSpeechRecognitionSmallExpertModelState() !=
+-                      speech::SpeechRecognitionSmallExpertModelInstaller::
+-                          SpeechRecognitionSmallExpertModelState::kInstalled) {
+-                return;
+-              }
+-              std::u16string size_str;
+-              if (size_bytes > 0) {
+-                size_str = ui::FormatBytes(
+-                    base::ByteSize(static_cast<uint64_t>(size_bytes)));
+-              }
+-              handler->FireWebUIListener(
+-                  "speech-recognition-small-expert-model-state-changed",
+-                  base::Value(state_str), base::Value(progress),
+-                  base::Value(""), base::Value(""), base::Value(size_str));
+-            },
+-            weak_factory_.GetWeakPtr(), state_str, progress));
+-  } else {
+-    FireWebUIListener("speech-recognition-small-expert-model-state-changed",
+-                      base::Value(state_str), base::Value(progress),
+-                      base::Value(""), base::Value(""), base::Value(""));
+-  }
+ }
+ 
+ }  // namespace settings
 --- a/chrome/browser/ui/webui/side_panel/read_anything/BUILD.gn
 +++ b/chrome/browser/ui/webui/side_panel/read_anything/BUILD.gn
-@@ -36,7 +36,6 @@ source_set("read_anything") {
+@@ -41,7 +41,6 @@ source_set("read_anything") {
      "//chrome/browser/profiles:profile",
      "//chrome/browser/resources/side_panel/read_anything:resources",
      "//chrome/browser/resources/side_panel/shared:resources_grit",
@@ -1348,7 +1332,7 @@ Reason: the BSD set changes lines this patch uses as context; the
      "//chrome/browser/ui:accelerator_table",
 --- a/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.cc
 +++ b/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.cc
-@@ -19,8 +19,6 @@
+@@ -23,8 +23,6 @@
  #include "chrome/browser/dom_distiller/dom_distiller_service_factory.h"
  #include "chrome/browser/language/language_model_manager_factory.h"
  #include "chrome/browser/profiles/profile.h"
@@ -1357,17 +1341,15 @@ Reason: the BSD set changes lines this patch uses as context; the
  #include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"
  #include "chrome/browser/translate/chrome_translate_client.h"
  #include "chrome/browser/ui/read_anything/read_anything_controller.h"
-@@ -434,8 +432,7 @@ ReadAnythingUntrustedPageHandler::ReadAn
-     : profile_(Profile::FromWebUI(web_ui)),
+@@ -450,7 +448,6 @@ ReadAnythingUntrustedPageHandler::ReadAn
        web_ui_(web_ui),
        receiver_(this, std::move(receiver)),
--      page_(std::move(page)),
--      use_screen_ai_service_(use_screen_ai_service)
-+      page_(std::move(page))
+       page_(std::move(page)),
+-      use_screen_ai_service_(use_screen_ai_service),
  #if BUILDFLAG(IS_CHROMEOS)
-       ,
-       extension_wrapper_(std::move(extension_wrapper))
-@@ -478,14 +475,6 @@ ReadAnythingUntrustedPageHandler::ReadAn
+       extension_wrapper_(std::move(extension_wrapper)),
+ #endif
+@@ -504,14 +501,6 @@ ReadAnythingUntrustedPageHandler::ReadAn
    prefs_lang = language::ExtractBaseLanguage(prefs_lang);
    SetDefaultLanguageCode(prefs_lang);
  
@@ -1384,17 +1366,17 @@ Reason: the BSD set changes lines this patch uses as context; the
        !features::IsReadAnythingReadAloudPhraseHighlightingEnabled()) {
 --- a/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.h
 +++ b/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.h
-@@ -491,7 +491,6 @@ class ReadAnythingUntrustedPageHandler :
- 
-   // The current language being used in the app.
-   std::string current_language_code_ = "en-US";
+@@ -516,7 +516,6 @@ class ReadAnythingUntrustedPageHandler :
+   // The translation state last sent to the page, or nullopt if none has been
+   // sent yet.
+   std::optional<bool> last_sent_is_translated_;
 -  const bool use_screen_ai_service_;
  
  #if BUILDFLAG(IS_CHROMEOS)
    // The ChromeOS language pack manager can't handle more than one language
 --- a/chrome/renderer/BUILD.gn
 +++ b/chrome/renderer/BUILD.gn
-@@ -346,8 +346,6 @@ static_library("renderer") {
+@@ -348,8 +348,6 @@ static_library("renderer") {
      deps += [ "//chrome/common/wallet:mojo_bindings" ]
    } else {
      sources += [
@@ -1403,7 +1385,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "accessibility/phrase_segmentation/base_phrase_segmenter.cc",
        "accessibility/phrase_segmentation/base_phrase_segmenter.h",
        "accessibility/phrase_segmentation/dependency_parser_model.cc",
-@@ -364,23 +362,6 @@ static_library("renderer") {
+@@ -366,23 +364,6 @@ static_library("renderer") {
        "accessibility/phrase_segmentation/tokenized_sentence.h",
        "accessibility/phrase_segmentation/tokenizer.cc",
        "accessibility/phrase_segmentation/tokenizer.h",
@@ -1427,7 +1409,7 @@ Reason: the BSD set changes lines this patch uses as context; the
        "media/chrome_speech_recognition_client.cc",
        "media/chrome_speech_recognition_client.h",
        "password_manager/remote_actor_credential_sharing_extension.cc",
-@@ -398,7 +379,6 @@ static_library("renderer") {
+@@ -395,7 +376,6 @@ static_library("renderer") {
        "//components/record_replay/content/renderer",
        "//components/trusted_vault",
        "//services/screen_ai/buildflags",
@@ -1437,18 +1419,18 @@ Reason: the BSD set changes lines this patch uses as context; the
        "//third_party/tensorflow-text",
 --- a/chrome/renderer/chrome_render_frame_observer.cc
 +++ b/chrome/renderer/chrome_render_frame_observer.cc
-@@ -88,7 +88,6 @@
+@@ -89,7 +89,6 @@
  #include "url/url_constants.h"
  
  #if !BUILDFLAG(IS_ANDROID)
 -#include "chrome/renderer/accessibility/read_anything/read_anything_app_controller.h"
- #include "chrome/renderer/searchbox/searchbox_extension.h"
  #endif  // !BUILDFLAG(IS_ANDROID)
  
-@@ -385,14 +384,6 @@ void ChromeRenderFrameObserver::DidClear
-     SearchBoxExtension::Install(render_frame()->GetWebFrame());
-   }
+ #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+@@ -396,14 +395,6 @@ void ChromeRenderFrameObserver::DidClear
+ #endif
  
+ #if !BUILDFLAG(IS_ANDROID)
 -  // Install ReadAnythingAppController on render frames with the Read Anything
 -  // url, which is chrome-untrusted. ReadAnythingAppController installs v8
 -  // bindings in the chrome.readingMode namespace which are consumed by
@@ -1462,44 +1444,46 @@ Reason: the BSD set changes lines this patch uses as context; the
    guest_view::SlimWebViewBindings::MaybeInstall(*render_frame());
 --- a/chrome/test/BUILD.gn
 +++ b/chrome/test/BUILD.gn
-@@ -1893,9 +1893,6 @@ if (!is_android) {
-       "//chrome/browser/safe_browsing:blocking_page_platform_test_support",
+@@ -1343,7 +1343,6 @@ if (!is_android) {
+       "//chrome/browser/renderer_context_menu:browser_tests",
+       "//chrome/browser/renderer_host:browser_tests",
        "//chrome/browser/safe_browsing:browser_tests",
-       "//chrome/browser/safe_browsing:verdict_cache_manager_factory",
 -      "//chrome/browser/screen_ai:browser_tests",
--      "//chrome/browser/screen_ai:screen_ai_install_state",
--      "//chrome/browser/screen_ai:screen_ai_service_router_factory",
-       "//chrome/browser/search",
        "//chrome/browser/search:browser_tests",
-       "//chrome/browser/search:test_support",
-@@ -2539,8 +2536,6 @@ if (!is_android) {
-       "//services/preferences/public/cpp",
-       "//services/preferences/public/cpp/tracked",
-       "//services/preferences/tracked:features",
--      "//services/screen_ai/public/cpp:utilities",
--      "//services/screen_ai/public/mojom",
-       "//services/service_manager/public/cpp",
-       "//services/strings",
-       "//services/test/echo/public/mojom",
-@@ -6312,7 +6307,6 @@ test("unit_tests") {
+       "//chrome/browser/search_engines:browser_tests",
+       "//chrome/browser/send_tab_to_self:browser_tests",
+@@ -1365,7 +1364,6 @@ if (!is_android) {
+       "//chrome/browser/sync:browser_tests",
+       "//chrome/browser/sync_tab_context:browser_tests",
+       "//chrome/browser/tab_contents:browser_tests",
+-      "//chrome/browser/text_detection:browser_tests",
+       "//chrome/browser/themes:browser_tests",
+       "//chrome/browser/tracing:browser_tests",
+       "//chrome/browser/translate:browser_tests",
+@@ -3234,7 +3232,6 @@ test("unit_tests") {
      # TODO(crbug.com/417513088): Maybe merge with the non-android `deps`
      # declaration above?
      deps += [
 -      "../browser/screen_ai:screen_ai_install_state",
        "//chrome:packed_resources",
-       "//chrome/browser/apps/app_service",
-       "//chrome/browser/apps/app_service:app_registry_cache_waiter",
-@@ -6351,7 +6345,6 @@ test("unit_tests") {
-       "//chrome/browser/profile_resetter:fake_profile_resetter",
+       "//chrome/browser/apps/app_service:unit_tests",
+       "//chrome/browser/apps/app_service/app_icon:unit_tests",
+@@ -3249,12 +3246,10 @@ test("unit_tests") {
+       "//chrome/browser/omnibox:unit_tests",
        "//chrome/browser/profile_resetter:unit_tests",
        "//chrome/browser/resources/new_tab_page_instant:resources_grit",
 -      "//chrome/browser/screen_ai:unit_tests",
-       "//chrome/browser/search/background",
        "//chrome/browser/search_engine_choice:unit_tests",
        "//chrome/browser/sensor:unit_tests",
+       "//chrome/browser/support_tool:unit_tests",
+       "//chrome/browser/task_manager:unit_tests",
+-      "//chrome/browser/text_detection:unit_tests",
+       "//chrome/browser/themes:unit_tests",
+       "//chrome/browser/ui/actions:unit_tests",
+       "//chrome/browser/ui/color:unit_tests",
 --- a/chrome/utility/BUILD.gn
 +++ b/chrome/utility/BUILD.gn
-@@ -153,7 +153,6 @@ static_library("utility") {
+@@ -150,7 +150,6 @@ static_library("utility") {
        "//components/user_data_importer/content",
        "//components/user_data_importer/utility:bookmarks",
        "//services/proxy_resolver:lib",
@@ -1509,7 +1493,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  
 --- a/chrome/utility/services.cc
 +++ b/chrome/utility/services.cc
-@@ -70,8 +70,6 @@
+@@ -71,8 +71,6 @@
  #include "components/mirroring/service/mirroring_service.h"
  #include "services/proxy_resolver/proxy_resolver_factory_impl.h"  // nogncheck
  #include "services/proxy_resolver/public/mojom/proxy_resolver.mojom.h"
@@ -1518,7 +1502,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif  // !BUILDFLAG(IS_ANDROID)
  
  #if BUILDFLAG(ENABLE_MEDIA_REMOTING_REDIRECTION)
-@@ -301,10 +299,6 @@ auto RunReadingModeMetricsService(
+@@ -308,10 +306,6 @@ auto RunReadingModeMetricsService(
        std::move(receiver));
  }
  
@@ -1529,7 +1513,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #endif
  
  #if (BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && \
-@@ -512,7 +506,6 @@ void RegisterMainThreadServices(mojo::Se
+@@ -520,7 +514,6 @@ void RegisterMainThreadServices(mojo::Se
    services.Add(RunProfileImporter);
    services.Add(RunMirroringService);
    services.Add(RunReadingModeMetricsService);
@@ -1539,7 +1523,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  #if BUILDFLAG(ENABLE_MEDIA_REMOTING_REDIRECTION)
 --- a/components/BUILD.gn
 +++ b/components/BUILD.gn
-@@ -640,7 +640,6 @@ test("components_unittests") {
+@@ -657,7 +657,6 @@ test("components_unittests") {
        "//components/one_time_tokens/core/browser:unit_tests",
        "//components/page_info:unit_tests",
        "//components/password_manager/core/browser/actor_login:unit_tests",
@@ -1611,7 +1595,7 @@ Reason: the BSD set changes lines this patch uses as context; the
  }  // namespace autofill
 --- a/components/page_content_annotations/content/BUILD.gn
 +++ b/components/page_content_annotations/content/BUILD.gn
-@@ -75,8 +75,6 @@ source_set("page_embeddings") {
+@@ -81,8 +81,6 @@ source_set("page_embeddings") {
    sources = [
      "embeddings_candidate_generator.cc",
      "embeddings_candidate_generator.h",
