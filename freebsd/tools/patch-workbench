@@ -12,15 +12,51 @@ chromium.googlesource.com), apply the imported BSD patch for it (stage 2,
 and the hunks of every Beryllium series patch that touch it (stage 4).
 Each stage must apply cleanly, or the tool stops and says which.
 
-Then copy <dir>/tree to <dir>/new, edit there, and make the patch with
+A path that is one of Helium's own files (helium/chromium/, since Helium
+0.22.7) is not in Chromium and no patch makes it: it is copied from the
+submodule before stage 3, as Helium's patch script does in the build.
+
+Given whole sets of files it is the rehearsal of the build's patch phase
+after an update (freebsd/UPDATING.md), in a minute and without root:
+  patch-workbench --out <dir> --bsd-set   every file a BSD patch touches
+  patch-workbench --out <dir> --series    every file Beryllium's series touches
+With a set, only what did not apply cleanly is printed. A file stops at
+the first patch that fails on it; the other files go on. Exit status 1 if
+anything failed.
+
+To rewrite a patch that no longer applies (a Beryllium patch as named in
+patches/series, or an imported BSD patch by its file name):
+  patch-workbench --out <dir> --refresh <patch>
+puts the patch's files into <dir>/tree as the patch will meet them, copies
+them to <dir>/new and applies there whatever of the patch still applies.
+The rest is in <dir>/new/**/*.rej: make those changes by hand in
+<dir>/new, delete the .rej files, then
+  patch-workbench --out <dir> --write <patch>
+writes the patch again as the difference from tree to new, with its
+header kept. A rewritten BSD patch is recorded in files/IMPORTED-FROM.
+If a Beryllium patch has to change a file it did not change before, give
+that file's path after the patch's name in --refresh, so it is in tree.
+
+<dir>/tree is made anew on every run; <dir>/new is never overwritten.
+
+The cache is a directory of Chromium files by version, <cache>/<version>/
+<path>. Unpacking the Chromium source archive there fills it at once and
+nothing is fetched (UPDATING.md shows the command).
+
+To write a new patch: copy <dir>/tree to <dir>/new, edit there, and make
+the patch with
   (cd <dir> && diff -ru tree new | sed 's#^--- tree/#--- a/#;s#^+++ new/#+++ b/#')
 """
 
 import argparse
 import base64
+import datetime
+import filecmp
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -28,6 +64,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 BSD_FILES = os.path.join(REPO, "freebsd", "ports", "www", "beryllium", "files")
+HELIUM_SOURCES = os.path.join(REPO, "helium", "chromium")
 
 
 def chromium_version():
@@ -108,44 +145,155 @@ def helium_patch_text(name):
         return f.read()
 
 
-def run_patch(tree, text, strip, label):
+_PATCH_BIN = None
+
+
+def patch_bin():
+    """GNU patch. The build applies Helium's and Beryllium's series with it
+    (the port sets PATCH_BIN=gpatch), and FreeBSD's own patch(1) does not
+    know every option used here. Looked for as $PATCH_BIN, gpatch, patch."""
+    global _PATCH_BIN
+    if _PATCH_BIN is None:
+        for name in (os.environ.get("PATCH_BIN"), "gpatch", "patch"):
+            path = shutil.which(name) if name else None
+            if not path:
+                continue
+            v = subprocess.run([path, "--version"], capture_output=True, text=True)
+            if "GNU patch" in v.stdout:
+                _PATCH_BIN = path
+                break
+        else:
+            sys.exit("GNU patch was not found. On FreeBSD: pkg install patch "
+                     "(it is installed as gpatch). Or set PATCH_BIN to it.")
+    return _PATCH_BIN
+
+
+def run_patch(tree, text, strip):
+    """Apply one patch, or one file's section of one, as the build does.
+    Returns (applied, note): for an applied one the note is "fuzz",
+    "offset" or "", for a failed one it is what patch(1) printed."""
     opts = ["--ignore-whitespace"] if strip == 1 else []
-    p = subprocess.run(["patch", f"-p{strip}", "--forward", "--no-backup-if-mismatch",
-                        *opts, "-s", "-d", tree], input=text, text=True,
+    p = subprocess.run([patch_bin(), f"-p{strip}", "--forward", "--no-backup-if-mismatch",
+                        *opts, "-d", tree], input=text, text=True,
                        capture_output=True)
+    out = p.stdout + p.stderr
     if p.returncode != 0:
-        sys.exit(f"patch-workbench: {label} does not apply:\n{p.stdout}{p.stderr}")
+        return False, out
+    return True, "fuzz" if " with fuzz " in out else "offset" if "(offset " in out else ""
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--cache", default=os.path.join(
-        os.environ.get("TMPDIR", "/tmp"), "beryllium-workbench-cache"))
-    ap.add_argument("paths", nargs="+")
-    a = ap.parse_args(argv)
+def bsd_set_paths():
+    """Every file an imported BSD patch touches. FreeBSD's patches are one
+    file each, named after it."""
+    out = []
+    for name in sorted(os.listdir(BSD_FILES)):
+        if not name.startswith("patch-"):
+            continue
+        with open(os.path.join(BSD_FILES, name), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("+++ "):
+                    path = line[4:].split()[0]
+                    if bsd_patch_name(path) != name:
+                        sys.exit(f"patch-workbench: {name} patches {path}; a BSD patch "
+                                 "is expected to be named after its one file")
+                    out.append(path)
+                    break
+    return out
 
+
+def series_paths(patch_dir):
+    """Every file the patches of a series touch, in first-touched order."""
+    out = []
+    for name in read_series(patch_dir):
+        with open(os.path.join(patch_dir, name), encoding="utf-8") as f:
+            for path, _ in split_git_patch(f.read()):
+                if path not in out:
+                    out.append(path)
+    return out
+
+
+IMPORTED_FROM = "IMPORTED-FROM"
+MARKER = ".patch-workbench"
+
+
+def build(tree, paths, cache, say, before=None, stages=True):
+    """Put the files at `paths` into `tree` as the build's patch phase leaves
+    them: Chromium's file, the BSD patch, Helium's own files, Helium's
+    series, Beryllium's series. `before` names a Beryllium patch: the series
+    stops before it. With stages False the files stay as Chromium has them.
+    Returns (failed, counts, not_tried)."""
     version = chromium_version()
-    tree = os.path.join(a.out, "tree")
-    os.makedirs(tree, exist_ok=True)
-    wanted = set(a.paths)
-    for path in a.paths:
+    # tree is made anew, so that nothing of an earlier run is patched twice.
+    # Only a tree this tool made is removed.
+    marker = os.path.join(os.path.dirname(tree), MARKER)
+    if os.path.lexists(tree):
+        if not os.path.isfile(marker):
+            sys.exit(f"patch-workbench: {tree} exists and was not made by this tool; "
+                     "give another --out")
+        shutil.rmtree(tree)
+    os.makedirs(tree)
+    with open(marker, "w", encoding="utf-8") as f:
+        f.write("tree/ here is made anew by every run of patch-workbench\n")
+    wanted = set(paths)
+    for path in paths:
         dest = os.path.join(tree, path)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        data = fetch(path, version, a.cache)
+        data = fetch(path, version, cache)
         if data is None:
-            print(f"{path}: not in Chromium {version}; expecting a patch to create it")
+            if os.path.isfile(os.path.join(HELIUM_SOURCES, path)):
+                say(f"{path}: one of Helium's own files (helium/chromium/)")
+            else:
+                say(f"{path}: not in Chromium {version}; expecting a patch to create it")
             continue
         with open(dest, "wb") as f:
             f.write(data)
-        print(f"fetched {path} at {version}")
+        say(f"fetched {path} at {version}")
 
-    for path in a.paths:
+    # A file stops at the first patch that does not apply to it: what comes
+    # after would be tried on a half-patched file and say nothing. The
+    # other files go on, so one run lists every patch that needs work.
+    failed, counts = {}, {"": 0, "offset": 0, "fuzz": 0}
+    not_tried = []
+    if not stages:
+        return failed, counts, not_tried
+
+    def apply(path, text, strip, label):
+        if path in failed:
+            not_tried.append(label)
+            return
+        ok, note = run_patch(tree, text, strip)
+        if not ok:
+            failed[path] = (label, note)
+            print(f"  FAILED {label}")
+            return
+        counts[note] += 1
+        if note == "fuzz":
+            print(f"  {label} [fuzz]")
+        else:
+            say(f"  {label}" + (f" [{note}]" if note else ""))
+
+    for path in paths:
         bsd = os.path.join(BSD_FILES, bsd_patch_name(path))
         if os.path.exists(bsd):
             with open(bsd, encoding="utf-8") as f:
-                run_patch(tree, f.read(), 0, f"BSD {os.path.basename(bsd)}")
-            print(f"  stage 2: {os.path.basename(bsd)}")
+                apply(path, f.read(), 0, f"stage 2: {os.path.basename(bsd)}")
+
+    # Since Helium 0.22.7 the files that are Helium's own are not made by
+    # its patches. They lie whole in helium/chromium/, and Helium's patch
+    # script copies them into the tree before its first patch, refusing a
+    # tree that already has the file with other content.
+    for path in paths:
+        own = os.path.join(HELIUM_SOURCES, path)
+        if not os.path.isfile(own) or path in failed:
+            continue
+        dest = os.path.join(tree, path)
+        if os.path.exists(dest) and not filecmp.cmp(own, dest, shallow=False):
+            failed[path] = ("Helium's own file", f"{path} is already in the tree with "
+                            "other content; Helium's patch script stops there\n")
+            print(f"  FAILED Helium's own file: {path}")
+            continue
+        shutil.copyfile(own, dest)
+        say(f"  Helium's own file: helium/chromium/{path}")
 
     for layer, patch_dir in (("Helium", os.path.join(REPO, "helium", "patches")),
                              ("Beryllium", os.path.join(REPO, "patches"))):
@@ -153,12 +301,258 @@ def main(argv=None):
             if layer == "Helium":
                 text = helium_patch_text(name)
             else:
+                if name == before:
+                    break
                 with open(os.path.join(patch_dir, name), encoding="utf-8") as f:
                     text = f.read()
             for path, section in split_git_patch(text):
                 if path in wanted:
-                    run_patch(tree, section, 1, f"{layer} {name} ({path})")
-                    print(f"  {layer}: {name} ({path})")
+                    apply(path, section, 1, f"{layer}: {name} ({path})")
+    return failed, counts, not_tried
+
+
+def report(paths, failed, counts, not_tried):
+    applied = sum(counts.values())
+    print(f"patch-workbench: {len(paths)} files, {applied} patch sections applied "
+          f"({counts['']} clean, {counts['offset']} with an offset, "
+          f"{counts['fuzz']} with fuzz), {len(failed)} failed")
+    for label, out in failed.values():
+        print(f"\n{label} does not apply:\n{out}", end="")
+    if not_tried:
+        print(f"\nnot tried, on a file an earlier patch failed on: {len(not_tried)}")
+        for label in not_tried:
+            print(f"  {label}")
+
+
+def patch_to_refresh(name):
+    """(kind, file, paths) of the patch a --refresh or --write names: a
+    Beryllium patch as in patches/series, or an imported BSD patch."""
+    if os.path.basename(name) == name and name.startswith("patch-"):
+        path = os.path.join(BSD_FILES, name)
+        if not os.path.isfile(path):
+            sys.exit(f"patch-workbench: no imported BSD patch {name}")
+        with open(path, encoding="utf-8", errors="replace") as f:
+            target = next(l[4:].split()[0] for l in f if l.startswith("+++ "))
+        return "bsd", path, [target]
+    if name not in read_series(os.path.join(REPO, "patches")):
+        sys.exit(f"patch-workbench: {name} is neither in patches/series nor the "
+                 "file name of an imported BSD patch (patch-...)")
+    path = os.path.join(REPO, "patches", name)
+    with open(path, encoding="utf-8") as f:
+        return "beryllium", path, [p for p, _ in split_git_patch(f.read())]
+
+
+def leftovers(new):
+    """Reject and backup files patch(1) or an editor left under new. They
+    would otherwise be written into the patch as new files."""
+    out = []
+    for root, _, files in os.walk(new):
+        for n in files:
+            if n.endswith((".rej", ".orig", "~", ".swp")) or n.startswith(".#"):
+                out.append(os.path.relpath(os.path.join(root, n), new))
+    return sorted(out)
+
+
+def do_refresh(a):
+    kind, patch_file, paths = patch_to_refresh(a.refresh)
+    if a.paths and kind == "bsd":
+        sys.exit("patch-workbench: a BSD patch changes its one file; no other "
+                 "path can be added to it")
+    # Files the patch is to change from now on, besides those it changes.
+    paths = list(dict.fromkeys(paths + a.paths))
+    tree, new = os.path.join(a.out, "tree"), os.path.join(a.out, "new")
+    if os.path.exists(new):
+        sys.exit(f"patch-workbench: {new} exists and may hold your edits; "
+                 "remove it or give another --out")
+    failed, counts, not_tried = build(
+        tree, paths, a.cache, print,
+        before=a.refresh if kind == "beryllium" else None, stages=kind == "beryllium")
+    if failed:
+        report(paths, failed, counts, not_tried)
+        print(f"\nA patch that comes before {a.refresh} fails on its files. "
+              "Refresh that one first.")
+        return 1
+    shutil.copytree(tree, new)
+    with open(patch_file, encoding="utf-8") as f:
+        text = f.read()
+    p = subprocess.run([patch_bin(), "-p0" if kind == "bsd" else "-p1", "--forward",
+                        "--no-backup-if-mismatch",
+                        *(["--ignore-whitespace"] if kind == "beryllium" else []),
+                        "-d", new], input=text, text=True, capture_output=True)
+    print(f"\n{a.refresh} applied to {new}:")
+    print((p.stdout + p.stderr).rstrip() or "  (no output)")
+    rejects = [r for r in leftovers(new) if r.endswith(".rej")]
+    if not rejects:
+        print(f"\nEvery part of {a.refresh} still applies. If you rewrite it anyway "
+              f"(to remove offsets), run --write {a.refresh} now.")
+        return 0
+    print(f"\n{len(rejects)} file(s) have parts that no longer apply. For each, read "
+          "the .rej file,\nmake that change by hand in the file beside it, and delete "
+          "the .rej file:")
+    for r in rejects:
+        print(f"  {os.path.join(new, r)}")
+    print(f"Then: patch-workbench --out {a.out} --write {a.refresh}")
+    return 0
+
+
+def diff_section(path, before, after, old_label, new_label):
+    """One file's unified diff, labelled as the layer's patches are."""
+    with tempfile.TemporaryDirectory() as d:
+        x, y = os.path.join(d, "a"), os.path.join(d, "b")
+        for name, data in ((x, before), (y, after)):
+            with open(name, "wb") as f:
+                f.write(data or b"")
+        r = subprocess.run(["diff", "-u", "--label", old_label, "--label", new_label,
+                            x, y], capture_output=True, text=True)
+    return r.stdout
+
+
+def read_bytes(path):
+    if not os.path.isfile(path):
+        return None
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def changed_files(tree, new):
+    out = set()
+    for root_dir in (tree, new):
+        for root, _, files in os.walk(root_dir):
+            for n in files:
+                rel = os.path.relpath(os.path.join(root, n), root_dir)
+                if read_bytes(os.path.join(tree, rel)) != read_bytes(os.path.join(new, rel)):
+                    out.add(rel)
+    return out
+
+
+def record_bsd_refresh(name, version):
+    """Say in files/IMPORTED-FROM that this patch is no longer FreeBSD's
+    text (plan/05 rule 1 has this one exception). The next import writes
+    the file anew."""
+    path = os.path.join(BSD_FILES, IMPORTED_FROM)
+    lines = []
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    names = set()
+    for l in lines:
+        if l.startswith("refreshed_for:") and f"chromium {version}" not in l:
+            names = None  # refreshed for another version: that list is over
+        if l.startswith("refreshed_patches:") and names is not None:
+            names |= set(l.split(":", 1)[1].split())
+    names = (names or set()) | {name}
+    kept = [l for l in lines if not l.startswith(("refreshed_patches:",))
+            and not (l.startswith("refreshed_for:") and f"chromium {version}" not in l)]
+    if not any(l.startswith("refreshed_for:") for l in kept):
+        kept.append(f"refreshed_for: chromium {version} (rewritten here because "
+                    "FreeBSD's patch did not apply to this version)")
+    kept.append("refreshed_patches: " + " ".join(sorted(names)))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(kept) + "\n")
+
+
+def do_write(a):
+    kind, patch_file, old_paths = patch_to_refresh(a.write)
+    tree, new = os.path.join(a.out, "tree"), os.path.join(a.out, "new")
+    if not (os.path.isdir(tree) and os.path.isdir(new)):
+        sys.exit(f"patch-workbench: {a.out} has no tree and new; run --refresh "
+                 f"{a.write} first")
+    left = leftovers(new)
+    if left:
+        print("patch-workbench: these are left in new; make each change by hand and "
+              "delete the file:")
+        for r in left:
+            print(f"  {os.path.join(new, r)}")
+        return 1
+    changed = changed_files(tree, new)
+    if not changed:
+        sys.exit(f"patch-workbench: {new} does not differ from {tree}; nothing to write")
+    order = [p for p in old_paths if p in changed] + sorted(changed - set(old_paths))
+    if kind == "bsd":
+        if order != old_paths:
+            sys.exit(f"patch-workbench: a BSD patch changes its one file, {old_paths[0]}; "
+                     f"new differs from tree in: {', '.join(order)}")
+        path = order[0]
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        body = diff_section(path, read_bytes(os.path.join(tree, path)),
+                            read_bytes(os.path.join(new, path)), "OLD", "NEW")
+        body = body.replace("--- OLD\n+++ NEW\n", f"--- {path}.orig\t{stamp}\n+++ {path}\n", 1)
+        with open(patch_file, "w", encoding="utf-8") as f:
+            f.write(body)
+        record_bsd_refresh(a.write, chromium_version())
+        print(f"wrote {os.path.relpath(patch_file, REPO)}, and recorded it in "
+              f"files/{IMPORTED_FROM}")
+        return 0
+    with open(patch_file, encoding="utf-8") as f:
+        lines = f.read().splitlines(keepends=True)
+    first = next((i for i, l in enumerate(lines)
+                  if l.startswith("--- ") and i + 1 < len(lines)
+                  and lines[i + 1].startswith("+++ ")), len(lines))
+    body = []
+    for path in order:
+        before = read_bytes(os.path.join(tree, path))
+        after = read_bytes(os.path.join(new, path))
+        body.append(diff_section(path, before, after,
+                                 "/dev/null" if before is None else f"a/{path}",
+                                 "/dev/null" if after is None else f"b/{path}"))
+    with open(patch_file, "w", encoding="utf-8") as f:
+        f.write("".join(lines[:first]) + "".join(body))
+    print(f"wrote {os.path.relpath(patch_file, REPO)}: {len(order)} file(s). Its header "
+          "is as it was:\nbring the \"Refreshed against:\" line up to date, and the "
+          "Purpose if what the patch does changed.")
+    dropped = [p for p in old_paths if p not in changed]
+    if dropped:
+        print("No longer changed by this patch: " + ", ".join(dropped))
+    made = [p for p in order if not os.path.exists(os.path.join(tree, p))]
+    if made:
+        print("Made by this patch, as whole new files: " + ", ".join(made))
+        print("(If one of them is a file Chromium or Helium has, it was not in tree: "
+              "start again with\n its path after the patch's name in --refresh.)")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--cache", default=os.path.join(
+        os.environ.get("TMPDIR", "/tmp"), "beryllium-workbench-cache"))
+    ap.add_argument("--series", action="store_true",
+                    help="every file Beryllium's series touches")
+    ap.add_argument("--bsd-set", action="store_true",
+                    help="every file an imported BSD patch touches")
+    ap.add_argument("--refresh", metavar="PATCH",
+                    help="prepare tree and new for rewriting this patch")
+    ap.add_argument("--write", metavar="PATCH",
+                    help="write this patch as the difference from tree to new")
+    ap.add_argument("paths", nargs="*")
+    a = ap.parse_args(argv)
+
+    if a.refresh or a.write:
+        if a.series or a.bsd_set or (a.refresh and a.write) or (a.write and a.paths):
+            ap.error("--refresh takes one patch, and the paths of files it is to "
+                     "change in addition; --write takes one patch")
+        return do_refresh(a) if a.refresh else do_write(a)
+
+    paths = list(a.paths)
+    if a.bsd_set:
+        paths += bsd_set_paths()
+    if a.series:
+        paths += series_paths(os.path.join(REPO, "patches"))
+    paths = list(dict.fromkeys(paths))
+    if not paths:
+        ap.error("give at least one path, --series or --bsd-set")
+    # With a whole set, say only what needs a reader.
+    quiet = a.series or a.bsd_set
+
+    def say(text):
+        if not quiet:
+            print(text)
+
+    tree = os.path.join(a.out, "tree")
+    failed, counts, not_tried = build(tree, paths, a.cache, say)
+    report(paths, failed, counts, not_tried)
+    if failed:
+        return 1
     print(f"tree ready: {tree}")
     return 0
 

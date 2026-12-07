@@ -203,12 +203,119 @@ check_shm() {
 	fi
 }
 
+# The shared libraries a package file needs that neither the base system
+# nor an installed package provides, one per line. pkg add refuses a
+# package while there is one ("Missing shlib ... required by ..."). Where
+# pkg cannot be asked, a library counts as provided: this list only decides
+# whether the dependencies are updated first, and pkg add stays the judge.
+# (In pkg's query formats %B is what a package needs and %b what it provides.)
+unmet_libs() { # file
+	for lib in $(pkg query -F "$1" '%B' 2>/dev/null); do
+		if [ -e "/lib/$lib" ] || [ -e "/usr/lib/$lib" ]; then
+			continue
+		fi
+		providers=$(pkg shlib -qP "$lib" 2>/dev/null) || continue
+		[ -n "$providers" ] || printf '%s\n' "$lib"
+	done
+	return 0
+}
+
+# The dependency packages lying beside a package file (as in a Poudriere
+# package directory) that provide a library, one path per line.
+providers_beside() { # file library
+	beside=$(dirname "$1")
+	for dep in $(pkg query -F "$1" '%dn'); do
+		for candidate in "$beside/$dep"-[0-9]*.pkg; do
+			[ -f "$candidate" ] || continue
+			if pkg query -F "$candidate" '%b' 2>/dev/null | grep -qxF "$2"; then
+				printf '%s\n' "$candidate"
+			fi
+		done
+	done
+	return 0
+}
+
+# A dependency that is installed in an older version than the one the
+# package was built with. pkg add installs the dependencies that are
+# absent and leaves the ones that are present as they are, and since pkg
+# 2.7 it refuses a package whose libraries nothing provides. FreeBSD
+# changes a library's version now and then (sndio 1.11.0 in December 2026,
+# after two years at 1.10.0), and a package built after such a change does
+# not install on a machine from before it until the dependency is updated.
+update_old_dependencies() { # file "dependency names"
+	old=$(unmet_libs "$1")
+	[ -n "$old" ] || return 0
+	say "This package was built with newer versions of some libraries than this"
+	say "machine has. It needs these, and no installed package provides them:"
+	for lib in $old; do
+		say "  $lib"
+	done
+
+	# After a build, the packages Poudriere built this one with lie beside
+	# it. They are exactly the versions it needs, and the smallest change.
+	copies=""
+	left=""
+	for lib in $old; do
+		found=$(providers_beside "$1" "$lib")
+		[ -n "$found" ] || left="$left $lib"
+		for copy in $found; do
+			case " $copies " in
+			*" $copy "*) ;;
+			*) copies="$copies $copy" ;;
+			esac
+		done
+	done
+	if [ -n "$copies" ]; then
+		say "The packages it was built with lie beside it. These provide them:"
+		for copy in $copies; do
+			say "  $copy"
+		done
+		if confirm "Install them in place of the installed versions?"; then
+			for copy in $copies; do
+				as_root pkg add -f "$copy"
+			done
+		else
+			left=$old
+		fi
+		# A dry run has installed nothing; it goes by what the copies provide.
+		[ "$DRYRUN" = 1 ] || left=$(unmet_libs "$1")
+		[ -n "$left" ] || return 0
+	fi
+
+	say "Updating Beryllium's dependencies from this machine's package repository."
+	unasked=-y
+	if [ "$YES" != 1 ]; then
+		unasked=""
+		say "pkg lists what it will change and asks first."
+	fi
+	# shellcheck disable=SC2086 # one argument per package name; -y or nothing
+	as_root pkg install $unasked $2 || warn "pkg did not update the dependencies"
+	# A dry run has updated nothing, so it cannot tell what is left.
+	[ "$DRYRUN" = 1 ] && return 0
+	left=$(unmet_libs "$1")
+	[ -n "$left" ] || return 0
+
+	msg="Beryllium was not installed. It needs these libraries, and no installed
+package provides them:"
+	for lib in $left; do
+		msg="$msg
+  $lib"
+	done
+	die "$msg
+A package is built with FreeBSD's \"latest\" packages as they are on the day
+of the build. This machine's package repository may be some days behind
+that, or follow the quarterly branch. Run \"pkg update\" and try again in a
+few days, or build Beryllium on this machine: sh install.sh --build"
+}
+
 # Install a package file, taking its dependencies from the machine's own
-# pkg repository (only those not yet installed).
+# pkg repository: those not yet installed, and, where the package needs a
+# newer library than is installed, newer versions of the others.
 install_pkg_file() { # file
 	step "Dependencies"
+	deps=$(pkg query -F "$1" '%dn' || true)
 	missing=""
-	for dep in $(pkg query -F "$1" '%dn'); do
+	for dep in $deps; do
 		pkg info -e "$dep" || missing="$missing $dep"
 	done
 	if [ -n "$missing" ]; then
@@ -216,6 +323,11 @@ install_pkg_file() { # file
 		as_root pkg install -y $missing
 	else
 		say "All dependencies are installed."
+	fi
+	# A dry run has not installed the missing ones, so it cannot tell
+	# which libraries they will bring.
+	if [ "$DRYRUN" != 1 ] || [ -z "$missing" ]; then
+		update_old_dependencies "$1" "$deps"
 	fi
 	step "Beryllium"
 	if pkg info -e beryllium; then

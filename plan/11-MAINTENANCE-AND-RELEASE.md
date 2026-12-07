@@ -54,6 +54,11 @@ meaningful:
 
 ## 3. Update procedure (per Helium release)
 
+The procedure as it is carried out, command by command, is
+[freebsd/UPDATING.md](../freebsd/UPDATING.md), written on 7 December
+2026 after the first real update (section 9). The list below is the
+plan it grew from; where the two differ, that page is right.
+
 1. Move the `helium` submodule to the new Helium release tag. Nothing inside
    `helium/` is edited, so there is nothing to merge; Beryllium patches that
    no longer apply are refreshed in step 3.
@@ -335,9 +340,10 @@ crates), as section 8 expected from OpenBSD's port.
 `helium-bsd-crashpad-calls` read patches only. With Helium's crash
 dialog and settings code in whole files, the Crashpad guard saw 2 of 11
 calls and would have passed anything. Both now read `helium/chromium/`
-too. Still lacking, as section 8 said: `import-bsd-patches` keys its
-review record by a file's hash and lists all 223 security-path patches
-as unreviewed where 19 changed; it should compare hunks.
+too. Still lacking on 5 December, as section 8 said: `import-bsd-patches`
+keyed its review record by a file's hash and listed all 223
+security-path patches as unreviewed where 19 changed. Section 10 says
+what was done about it.
 
 **What was not done here and only the build can show.** No part of
 Chromium was compiled in a Chromium build. Not known until Poudriere
@@ -368,3 +374,116 @@ before a release.
 do: the BSD set, Helium's series and the refreshes took minutes of
 machine time. The work was in the six items above, none of which a
 tool reported: each was found by reading.
+
+## 10. The procedure written down (7 December 2026)
+
+The update of section 9 was made with scripts that were never part of
+the repository: one to apply the whole FreeBSD set to the new source,
+one to replay Beryllium's series, one to tell patches that moved from
+patches that changed. Nobody else could have repeated it. The owner
+asked for a procedure they can follow alone, and
+[freebsd/UPDATING.md](../freebsd/UPDATING.md) is it. Section 7's
+handover test names that file.
+
+What the tools gained so that the page needs nothing outside the
+repository:
+
+- `patch-workbench` copies Helium's own files from `helium/chromium/`
+  before Helium's patches, as the build does. Without that it failed on
+  every file Helium ships whole, which since 0.22.7 includes files
+  Beryllium's patches change.
+- `patch-workbench --bsd-set --series` replays the patch phase for
+  every file a FreeBSD patch or a Beryllium patch touches: 1,718 files
+  and 2,364 patch sections in under a minute on the unpacked source,
+  with no root and no ports framework. A file stops at its first
+  failure and the others go on, so one run lists every patch that
+  needs work.
+- `patch-workbench --refresh PATCH` and `--write PATCH` prepare and
+  write the rewrite of a patch that no longer applies, a Beryllium
+  patch or a FreeBSD one. A rewritten FreeBSD patch is recorded in
+  `files/IMPORTED-FROM`, which is the one exception to rule 1 of 05
+  section 4 and lasts until the next import.
+- Both patch tools look for GNU patch (`gpatch` on FreeBSD) and say so
+  when only FreeBSD's `patch` is there, which lacks options they use.
+- `import-bsd-patches` sorts the security-path patches into new,
+  changed in what they add or remove, moved only, and unchanged, and
+  names the first two. Section 9 called for that: the list of 5
+  December would have had 80 entries where 19 mattered.
+
+How it was tried: on a copy of the repository as it was before section
+9's update, with the real Chromium 158.0.8127.107 source and FreeBSD's
+port at `e4a0447f`. `import-bsd-patches` gave section 9's figures (19 to
+read: 9 new and 10 changed; 61 moved; 143 unchanged). `patch-conflicts`
+wrote the same 13 refreshes that are in the repository, byte for byte
+apart from the date line. `patch-workbench --bsd-set --series` reported
+six failures: the two FreeBSD patches that section 9 rewrote, and
+three Beryllium patches on four files, the ones section 9 rewrote or
+dropped for that reason. One FreeBSD patch and one Beryllium patch
+were then put through `--refresh` and `--write`, with the hand edits
+the committed patches make, and came out identical to the committed
+ones (the Beryllium patch in all nine of its file sections). That
+shows the tool writes the right patch from the right edits. It does
+not show that a second person would have made the same edits.
+
+What it does not show. All of that ran on Linux. The page's `make`,
+`fetch`, `tar` and `poudriere` commands were not run by its author; the
+`make` and `poudriere` ones are the build guide's. The three Beryllium
+patches that section 9 changed without any failure to prompt it (the
+canvas noise function, the renamed Mojo parameter, the Linux
+conditions) are still found only by reading, and the page says so in
+its step 8. And there is still no route for a FreeBSD port that is a
+major version behind: `import-bsd-patches` cannot read OpenBSD's port.
+
+## 11. The first build of 0.22.7.23 installs only after sndio is updated (7 December 2026)
+
+The owner's first build of the update compiled and packaged. The
+install on the build machine stopped:
+
+```text
+pkg: Missing shlib libsndio.so.9.0 required by beryllium
+```
+
+What happened:
+
+- FreeBSD's ports moved `audio/sndio` from 1.10.0 to 1.11.0 about 3
+  December 2026, its first change since August 2024. The new version's
+  library is `libsndio.so.9.0`. The package was built with it. The
+  machine had the older sndio installed.
+- `pkg add` installs the dependencies of a package file that are
+  absent. One that is present is left as it is, whatever its version.
+- pkg 2.7 and later then check that every library the package needs is
+  provided by the base system or an installed package, and refuse the
+  package if one is not. pkg 2.3 to 2.6 had no such check: the package
+  would have installed and the browser would not have started.
+
+So the package is sound, and every earlier install had worked because
+no dependency had changed its library version between the machine's
+last package update and a build. The update procedure pulls the ports
+tree, which makes that gap likely.
+
+What changed:
+
+- `install.sh` looks, before it installs, for libraries the package
+  needs that nothing installed provides. After a build it installs the
+  dependency packages Poudriere left beside the package that provide
+  them. Otherwise, and for a release, it updates Beryllium's
+  dependencies from the machine's package repository. If a library is
+  still missing it says which, and why, and installs nothing.
+- The build guide's step 11 and UPDATING.md's step 13 say what the
+  message means and what to do.
+- UPDATING.md's step 13 has a new check before publishing: that
+  FreeBSD's package servers offer every library the package needs. A
+  release built days after a library change in the ports tree could
+  otherwise be installed by nobody but its builder.
+
+How far this is tried: the installer's new step runs in CI against a
+stand-in for pkg (10 tests). No pkg command of it has run on FreeBSD.
+The first note written for the owner had pkg's two query letters the
+wrong way round (`%B` is what a package needs, `%b` what it provides);
+that was found by reading pkg's manual page and source before anything
+was committed, and it is the reason every pkg command here was then
+checked against them.
+
+Not done: a check in `publish-release` that refuses a package whose
+libraries the servers do not offer. It would turn step 13's new check
+into a rule, and it wants a run on FreeBSD first.

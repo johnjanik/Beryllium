@@ -188,6 +188,10 @@ doas git -C /usr/ports pull
 
 ### Step 9 (root, then you): only after a Helium update
 
+Moving Beryllium to a new Helium and Chromium release is a procedure of
+its own, [../UPDATING.md](../UPDATING.md). This step is what the build
+machine needs after such a move, and for 0.22.7.23 in particular.
+
 After the `helium` submodule moves to a new Helium release, the
 distfiles change: a new Chromium tarball, a new Helium source archive,
 and whatever else Helium and FreeBSD's port pinned anew. `distinfo` has
@@ -304,6 +308,45 @@ Then, as you:
 ```sh
 beryllium
 ```
+
+**If `pkg` answers `Missing shlib NAME required by beryllium`.** One of
+Beryllium's dependencies is installed on this machine in an older version
+than the one the build used. `pkg add` installs the dependencies that are
+absent and leaves the ones that are present as they are, and from version
+2.7 it refuses a package whose libraries no installed package provides.
+(First seen on 7 December 2026: FreeBSD's ports had moved sndio from
+1.10.0 to 1.11.0 four days earlier, the first change to it in two years,
+and the package needed `libsndio.so.9.0`.)
+
+The version the build used is in the same directory as the package,
+whether Poudriere fetched it or built it. Find it (write the library's
+name in place of `libsndio.so.9.0`, and `151amd64` for `160amd64` on a
+15.x machine):
+
+```sh
+for f in /usr/local/poudriere/data/packages/160amd64-default/All/*.pkg; do pkg query -F "$f" '%b' | grep -qxF libsndio.so.9.0 && echo "$f"; done
+```
+
+Install the file it prints, then Beryllium's package again:
+
+```sh
+doas pkg add /usr/local/poudriere/data/packages/160amd64-default/All/sndio-1.11.0.pkg
+```
+
+`pkg add` stops at the first library it misses. This lists all of them at
+once, and prints nothing when none is missing:
+
+```sh
+for l in $(pkg query -F /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg '%B'); do [ -e /lib/$l ] || [ -e /usr/lib/$l ] || [ -n "$(pkg shlib -qP "$l")" ] || echo "$l"; done
+```
+
+Other programs on the machine that use the older library are not changed
+by this. `doas pkg upgrade` brings them and every other package up to
+date, once FreeBSD's package servers have the new version (they follow the
+ports tree by some days). `sh install.sh --build` does the steps above by
+itself. Before a release, see also step 13 of [UPDATING.md](../UPDATING.md):
+a package that needs a library FreeBSD's servers do not have yet cannot be
+installed by anyone else.
 
 Beryllium uses `~/.config/beryllium` and `/usr/local/share/beryllium`, so it
 does not touch a stock `chromium` installation or its profile.

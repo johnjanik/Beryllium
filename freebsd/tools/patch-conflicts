@@ -84,7 +84,8 @@ class Work:
             f.write(data)
 
     def patch(self, text, strip, extra=()):
-        p = subprocess.run(["patch", f"-p{strip}", "--forward", "--no-backup-if-mismatch",
+        p = subprocess.run([wb.patch_bin(), f"-p{strip}", "--forward",
+                            "--no-backup-if-mismatch",
                             *extra, "-d", self.root], input=text, text=True,
                            capture_output=True)
         rej = self.file + ".rej"

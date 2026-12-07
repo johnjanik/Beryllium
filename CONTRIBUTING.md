@@ -111,7 +111,10 @@ A change to the browser is a patch file. The rules:
    patch set change many files before Beryllium's patches apply.
    `freebsd/tools/patch-workbench --out <dir> path/in/chromium.cc`
    fetches the file and applies every earlier patch to it, so you edit
-   exactly what the build will see.
+   exactly what the build will see. To change an existing patch,
+   `--refresh <patch>` and `--write <patch>` do the same for its files
+   and write the patch again (the tool's first lines explain both). It
+   needs GNU patch (`pkg install patch` on FreeBSD).
 3. **Start the patch with a header**, as every existing patch does:
 
    ```
@@ -172,7 +175,9 @@ and a pull request that changes them without a prior discussion is closed.
 - the `helium` submodule's commit and the port's `distinfo`.
 
 Two more are the maintainer's to change, at release time: `revision.txt`
-and the release sections at the top of the README.
+and the release sections at the top of the README. Moving to a new
+Helium or Chromium version is also the maintainer's work; it follows
+[freebsd/UPDATING.md](freebsd/UPDATING.md).
 
 ## Checks to run
 
