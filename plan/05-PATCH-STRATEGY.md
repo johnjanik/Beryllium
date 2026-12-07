@@ -244,6 +244,10 @@ Expected hot spots, from the file inventories collected at the snapshot:
 
 ## 7. Refresh procedure per Chromium update
 
+The procedure as it is carried out, command by command, is
+[freebsd/UPDATING.md](../freebsd/UPDATING.md) (7 December 2026). The
+steps below are the plan it grew from.
+
 1. Helium publishes a release tag with a new `chromium_version.txt` and a
    refreshed series. Beryllium moves the `helium` submodule to that tag; there
    is no merge.

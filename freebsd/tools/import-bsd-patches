@@ -11,8 +11,11 @@ writes:
 
   files/IMPORTED-FROM     ports commit, port version, date, counts
   BSD-PATCH-REVIEW.md     every imported patch on a security-review path
-                          (RT-10), marked new, changed or unchanged since the
-                          previous import, with its sha256
+                          (RT-10), marked new, changed, moved or unchanged
+                          since the previous import, with its sha256. "moved"
+                          means the lines it adds and removes are the same
+                          and only their place or the lines around them
+                          changed; "changed" and "new" are the ones to read
 
 `check` lists security-path patches whose current sha256 has no entry in
 freebsd/ports/www/beryllium/bsd-patch-reviews.json (reviewer, date, notes).
@@ -66,8 +69,20 @@ def current_patches():
             for n in os.listdir(FILES_DIR) if n.startswith("patch-")}
 
 
+def changes(path):
+    """The lines a patch adds and removes, sorted: what it does, whatever
+    line numbers and context it has in this Chromium version."""
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if line[:1] in "+-" and not line.startswith(("--- ", "+++ ")):
+                out.append(line)
+    return sorted(out)
+
+
 def port_version(port_path):
-    text = open(os.path.join(port_path, "Makefile"), encoding="utf-8").read()
+    with open(os.path.join(port_path, "Makefile"), encoding="utf-8") as f:
+        text = f.read()
     v = re.search(r"^PORTVERSION=\s*(\S+)", text, re.M)
     r = re.search(r"^PORTREVISION=\s*(\S+)", text, re.M)
     return (v.group(1) if v else "?") + (f"_{r.group(1)}" if r else "")
@@ -77,6 +92,7 @@ def do_import(ports, port):
     src = os.path.join(ports, port, "files")
     names = sorted(n for n in os.listdir(src) if n.startswith("patch-"))
     before = current_patches()
+    did_before = {n: changes(os.path.join(FILES_DIR, n)) for n in before}
     os.makedirs(FILES_DIR, exist_ok=True)
     for old in before:
         if old not in names:
@@ -103,7 +119,14 @@ def do_import(ports, port):
         paths = gated_paths(os.path.join(FILES_DIR, n))
         if not paths:
             continue
-        status = "new" if n in added else "changed" if n in changed else "unchanged"
+        if n in added:
+            status = "new"
+        elif n not in changed:
+            status = "unchanged"
+        elif changes(os.path.join(FILES_DIR, n)) == did_before[n]:
+            status = "moved"
+        else:
+            status = "changed"
         rows.append((n, status, after[n], paths))
     with open(REVIEW_MD, "w", encoding="utf-8") as f:
         f.write("# BSD patches on security-review paths\n\n")
@@ -119,6 +142,14 @@ def do_import(ports, port):
     print(f"imported {len(after)} patches from {port} at {commit[:12]}: "
           f"{len(added)} added, {len(changed)} changed, {len(removed)} removed; "
           f"{len(rows)} on security-review paths")
+    to_read = [(n, status) for n, status, _, _ in rows if status in ("new", "changed")]
+    moved = sum(1 for r in rows if r[1] == "moved")
+    print(f"of those {len(rows)}: {len(to_read)} to read ("
+          f"{sum(1 for _, st in to_read if st == 'new')} new, "
+          f"{sum(1 for _, st in to_read if st == 'changed')} changed in what they do), "
+          f"{moved} moved only, {len(rows) - len(to_read) - moved} unchanged")
+    for n, status in to_read:
+        print(f"  {status:8}{n}")
     return 0
 
 

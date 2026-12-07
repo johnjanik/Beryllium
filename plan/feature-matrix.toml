@@ -5,7 +5,7 @@
 # R testing/release/maintenance. Rows appear in this file's order.
 
 [meta]
-as_of = "2026-12-05"
+as_of = "2026-12-07"
 release = "v0.20.3.21"
 next_phase = 2
 
@@ -1386,9 +1386,9 @@ implemented = "partial"
 built = "no"
 tested = "written"
 where = ["freebsd/tools/import-bsd-patches", "freebsd/ports/www/beryllium/BSD-PATCH-REVIEW.md"]
-tests = [".github/workflows/freebsd-checks.yml"]
+tests = [".github/workflows/freebsd-checks.yml", "freebsd/tools/tests/test_import_bsd_patches.py"]
 source = ["plan/08-TESTING-AND-VERIFICATION.md §3", "RT-10"]
-notes = "217 of 1,696 patches are on review paths; none reviewed yet; CI reports the debt without failing (plan/16 BER-07: launch, IPC, file system, shared memory and sandbox paths first, recorded against content hashes)."
+notes = "223 of 1,680 patches are on review paths at the import of 5 December 2026. Since 7 December the import sorts them by what happened since the previous import (new, changed in what they add or remove, moved only, unchanged) and names the ones to read: 19 at that import, which were read for the update (plan/11 section 9). No per-patch review record has been written yet; CI reports the debt without failing (plan/16 BER-07: launch, IPC, file system, shared memory and sandbox paths first, recorded against content hashes)."
 
 [[feature]]
 id = "S-SUP-02"
@@ -2408,9 +2408,11 @@ priority = "must"
 phase = 6
 implemented = "partial"
 built = "no"
-tested = "none"
-where = ["plan/11-MAINTENANCE-AND-RELEASE.md", "freebsd/tools/import-bsd-patches"]
+tested = "written"
+where = ["freebsd/UPDATING.md", "plan/11-MAINTENANCE-AND-RELEASE.md", "freebsd/tools/import-bsd-patches", "freebsd/tools/patch-conflicts", "freebsd/tools/patch-workbench"]
+tests = ["freebsd/tools/tests/test_patch_workbench.py", "freebsd/tools/tests/test_import_bsd_patches.py"]
 source = ["plan/11-MAINTENANCE-AND-RELEASE.md §3", "plan/05-PATCH-STRATEGY.md §7"]
+notes = "The procedure is freebsd/UPDATING.md, written 7 December 2026 after the first real update (Helium 0.20.3 to 0.22.7, plan/11 section 9). Its patch commands were run that day on a copy of the repository from before that update, on Linux: they gave the same 13 refreshed Helium patches, found both FreeBSD patches that had to be rewritten and the Beryllium patches that failed, and rewrote one of each kind to the committed text. Partial because nobody has yet followed the page on FreeBSD from start to finish (the handover test of plan/11 section 7), and it has no route for a FreeBSD port that is a major version behind. The unit tests cover the two tools the page leans on, not the page."
 
 [[feature]]
 id = "R-REL-06"

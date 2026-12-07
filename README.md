@@ -826,6 +826,7 @@ edited; Beryllium's changes are separate patches applied after it.
 | `patches/` | Beryllium's patches, applied after the upstream series: branding, FreeBSD platform fixes, security, and interface fixes |
 | `flags.freebsd.gn` | FreeBSD build flags appended to the upstream `flags.gn` |
 | `freebsd/ports/` | The Poudriere port, with the imported FreeBSD Chromium patch set |
+| `freebsd/UPDATING.md` | How the maintainer brings Beryllium to a new Chromium security release, step by step |
 | `freebsd/tests/` | The browser test suite and the Capsicum kernel tests |
 | `freebsd/tools/` | Build, patch, release and checking tools |
 | `artwork/` | Vector masters of the logo and wordmark, the icons, and the source art sheet (CC BY 4.0) |

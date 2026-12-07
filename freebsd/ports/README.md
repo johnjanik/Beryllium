@@ -188,6 +188,10 @@ doas git -C /usr/ports pull
 
 ### Step 9 (root, then you): only after a Helium update
 
+Moving Beryllium to a new Helium and Chromium release is a procedure of
+its own, [../UPDATING.md](../UPDATING.md). This step is what the build
+machine needs after such a move, and for 0.22.7.23 in particular.
+
 After the `helium` submodule moves to a new Helium release, the
 distfiles change: a new Chromium tarball, a new Helium source archive,
 and whatever else Helium and FreeBSD's port pinned anew. `distinfo` has
