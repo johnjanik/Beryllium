@@ -1,0 +1,501 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Add, withdraw and list the keys that may sign a Beryllium release.
+
+  release-key list                      the keys, and whether every copy agrees
+  release-key add --name NAME FILE.pub  accept a new key (a hardware token's)
+  release-key withdraw FINGERPRINT      stop accepting a key, old releases too
+  release-key sync                      write the copies again from the lists
+  release-key check                     exit 1 if a copy differs (for tests)
+
+The lists are freebsd/release-keys/allowed_signers and revoked_keys. A key
+is named in five more places, which this tool writes from them so that they
+cannot disagree: the two lists install.sh carries inside itself (it is
+fetched alone), and the fingerprints in README.md, SECURITY.md,
+freebsd/release-keys/README.md and man/beryllium.1, between the lines
+marked "release-keys: begin" and "release-keys: end". After a change it
+runs sync-port, which copies the manual page into the port.
+
+A new key is a hardware token's (ssh-keygen -t ed25519-sk; freebsd/SIGNING.md
+is the walkthrough). A key that is a file is taken only with
+--file-key-until DATE, because a file can be copied.
+
+A change made here reaches users when it is on the main branch: they fetch
+install.sh from there. So a release can be signed with a new key only
+after the commit that adds the key is merged.
+"""
+
+import argparse
+import base64
+import binascii
+import datetime
+import hashlib
+import os
+import re
+import struct
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
+
+SIGNER = "release@beryllium"
+NAMESPACE = "beryllium-release"
+TOKEN = "sk-ssh-ed25519@openssh.com"
+FILEKEY = "ssh-ed25519"
+KINDS = {TOKEN: "ED25519-SK", FILEKEY: "ED25519"}
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ,()-]{2,39}$")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December")
+
+ALLOWED_HEAD = """\
+# Keys that may sign a Beryllium release (ssh-keygen -Y, namespace
+# "beryllium-release"). Written by freebsd/tools/release-key: add and
+# withdraw keys with it, so that install.sh, which carries the same lines,
+# and the fingerprints in the documents stay equal to this list. A test
+# fails if they differ. README.md beside this file says how to check a
+# release by hand.
+"""
+REVOKED_HEAD = """\
+# Release keys that are no longer accepted, one public key a line
+# (ssh-keygen -Y verify -r). install.sh carries the same lines. Written by
+# freebsd/tools/release-key.
+"""
+BEGIN = "release-keys: begin (written by freebsd/tools/release-key; do not edit)"
+END = "release-keys: end"
+
+
+class Problem(Exception):
+    pass
+
+
+def path(*parts):
+    return os.path.join(REPO, *parts)
+
+
+def read(*parts):
+    with open(path(*parts), encoding="utf-8") as f:
+        return f.read()
+
+
+def write(text, *parts):
+    with open(path(*parts), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def strings(blob):
+    """The length-prefixed strings an SSH public key blob is made of."""
+    out = []
+    while blob:
+        if len(blob) < 4:
+            raise Problem("the key is cut short")
+        (n,) = struct.unpack(">I", blob[:4])
+        if n > len(blob) - 4:
+            raise Problem("the key is cut short")
+        out.append(blob[4:4 + n])
+        blob = blob[4 + n:]
+    return out
+
+
+def fingerprint(b64):
+    try:
+        blob = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise Problem("the key is not base64") from None
+    digest = base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
+    return "SHA256:" + digest
+
+
+def check_key(keytype, b64):
+    """Refuse anything that is not a well-formed key of a type the installer's
+    tests accept. Returns the fingerprint."""
+    if keytype not in KINDS:
+        raise Problem(f"a key of type {keytype} is not accepted: a release key is a hardware "
+                      f"token's ({TOKEN}, made with ssh-keygen -t ed25519-sk)")
+    fp = fingerprint(b64)
+    parts = strings(base64.b64decode(b64))
+    want = 3 if keytype == TOKEN else 2
+    if len(parts) != want or parts[0].decode("ascii", "replace") != keytype or len(parts[1]) != 32:
+        raise Problem(f"this is not a well-formed {keytype} key")
+    if keytype == TOKEN and not parts[2].startswith(b"ssh:"):
+        raise Problem("the token key's application is not \"ssh:\"")
+    return fp
+
+
+def date_of(stamp):
+    """20261111 -> a date. The lists hold whole days only."""
+    if not re.fullmatch(r"\d{8}", stamp or ""):
+        raise Problem(f"'{stamp}' is not a date of the form YYYYMMDD")
+    try:
+        return datetime.date(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:]))
+    except ValueError:
+        raise Problem(f"'{stamp}' is not a date") from None
+
+
+def words(day):
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+
+
+class Key:
+    def __init__(self, name, keytype, b64, after=None, before=None, withdrawn=None):
+        self.name, self.keytype, self.b64 = name, keytype, b64
+        self.after, self.before, self.withdrawn = after, before, withdrawn
+        self.fingerprint = fingerprint(b64)
+
+    @property
+    def kind(self):
+        return KINDS.get(self.keytype, self.keytype)
+
+    @property
+    def what(self):
+        return "a hardware token" if self.keytype == TOKEN else "a key file"
+
+    def accepted(self):
+        text = f"from {words(date_of(self.after))}"
+        if self.before:
+            text += f" until {words(date_of(self.before))}"
+        return text
+
+    def line(self):
+        options = f'namespaces="{NAMESPACE}",valid-after="{self.after}"'
+        if self.before:
+            options += f',valid-before="{self.before}"'
+        return f"{SIGNER} {options} {self.keytype} {self.b64}"
+
+
+def entries(text):
+    """(comment lines, key line) for each key line of a list."""
+    comments = []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            comments.append(line[1:].strip())
+        elif not line.strip():
+            comments = []
+        else:
+            yield comments, line.split()
+            comments = []
+
+
+def load_allowed():
+    keys = []
+    for comments, fields in entries(read("freebsd", "release-keys", "allowed_signers")):
+        if len(fields) < 4 or fields[0] != SIGNER:
+            raise Problem(f"allowed_signers: a line that is not a key of {SIGNER}")
+        options = dict(re.findall(r'([a-z-]+)="([^"]*)"', fields[1]))
+        if options.get("namespaces") != NAMESPACE or "valid-after" not in options:
+            raise Problem("allowed_signers: a key without the release namespace or a start date")
+        check_key(fields[2], fields[3])
+        named = [c for c in comments if c and not c.startswith("SHA256:")]
+        key = Key(named[0] if named else "(no name)", fields[2], fields[3],
+                  options["valid-after"], options.get("valid-before"))
+        if key.keytype == FILEKEY and not key.before:
+            raise Problem(f"allowed_signers: the key file {key.fingerprint} has no end date")
+        date_of(key.after)
+        if key.before:
+            date_of(key.before)
+        keys.append(key)
+    return keys
+
+
+def load_revoked():
+    keys = []
+    for comments, fields in entries(read("freebsd", "release-keys", "revoked_keys")):
+        if len(fields) < 2:
+            raise Problem("revoked_keys: a line that is not a public key")
+        note = comments[0] if comments else "(no name)"
+        m = re.fullmatch(r"(.*), withdrawn (\d{4}-\d\d-\d\d)", note)
+        keys.append(Key(m.group(1) if m else note, fields[0], fields[1],
+                        withdrawn=m.group(2) if m else None))
+    return keys
+
+
+def allowed_text(keys):
+    out = ALLOWED_HEAD
+    for k in keys:
+        out += f"\n# {k.name}\n# {k.fingerprint}\n{k.line()}\n"
+    return out
+
+
+def revoked_text(keys):
+    out = REVOKED_HEAD
+    if not keys:
+        out += "# Empty: no key has been withdrawn.\n"
+    for k in keys:
+        out += f"\n# {k.name}, withdrawn {k.withdrawn}\n{k.keytype} {k.b64}\n"
+    return out
+
+
+def embedded(text, name, lines):
+    """install.sh with the lines of its allowed_signers() or revoked_keys()."""
+    pattern = r"(\n%s\(\) \{\n\tcat <<'EOF'\n)(.*?)(EOF\n\}\n)" % name
+    body = "".join(line + "\n" for line in lines)
+    new, n = re.subn(pattern, lambda m: m.group(1) + body + m.group(3), text, flags=re.S)
+    if n != 1:
+        raise Problem(f"install.sh: no {name}() to write the keys into")
+    return new
+
+
+def block(text, where, begin, end, body):
+    """text with what stands between its two marker lines replaced by body."""
+    pattern = r"(?ms)^(%s\n).*?^(%s\n)" % (re.escape(begin), re.escape(end))
+    new, n = re.subn(pattern, lambda m: m.group(1) + body + m.group(2), text)
+    if n != 1:
+        raise Problem(f"{where}: the lines that mark where the release keys go are not there "
+                      f"(\"{BEGIN}\" and \"{END}\")")
+    return new
+
+
+def markdown_list(keys):
+    out = ""
+    for k in keys:
+        out += f"- `{k.fingerprint}`: {k.name} ({k.kind}, {k.what}). Accepted {k.accepted()}.\n"
+    return out
+
+
+def markdown_table(keys, revoked):
+    out = "| Key | Fingerprint | Kind | Accepted |\n|---|---|---|---|\n"
+    for k in keys:
+        out += f"| {k.name} | `{k.fingerprint}` | {k.kind}, {k.what} | {k.accepted()} |\n"
+    for k in revoked:
+        when = f" on {words(datetime.date.fromisoformat(k.withdrawn))}" if k.withdrawn else ""
+        out += (f"| {k.name} | `{k.fingerprint}` | {k.kind}, {k.what} | "
+                f"**withdrawn**{when}: no release signed with it is accepted |\n")
+    return out
+
+
+def man_block(keys):
+    out = ".Bd -literal -offset indent\n"
+    for k in keys:
+        out += f"{k.fingerprint}\n    {k.kind}, {k.what}: {k.name}\n"
+        out += f"    accepted {k.accepted()}\n"
+    return out + ".Ed\n"
+
+
+def derived(keys, revoked):
+    """Every copy as it should be: {repository path: text}."""
+    md_begin, md_end = f"<!-- {BEGIN} -->", f"<!-- {END} -->"
+    out = {
+        "freebsd/release-keys/allowed_signers": allowed_text(keys),
+        "freebsd/release-keys/revoked_keys": revoked_text(revoked),
+    }
+    text = embedded(read("install.sh"), "allowed_signers", [k.line() for k in keys])
+    out["install.sh"] = embedded(text, "revoked_keys", [f"{k.keytype} {k.b64}" for k in revoked])
+    for name in ("README.md", "SECURITY.md"):
+        out[name] = block(read(name), name, md_begin, md_end, markdown_list(keys))
+    name = "freebsd/release-keys/README.md"
+    out[name] = block(read(*name.split("/")), name, md_begin, md_end,
+                      markdown_table(keys, revoked))
+    name = "man/beryllium.1"
+    out[name] = block(read(*name.split("/")), name, f'.\\" {BEGIN}', f'.\\" {END}',
+                      man_block(keys))
+    return out
+
+
+def validate(keys, revoked):
+    if not keys:
+        raise Problem("no key would be left: the installer could accept no release at all")
+    seen = set()
+    for k in keys:
+        if k.b64 in seen:
+            raise Problem(f"{k.fingerprint} is listed twice")
+        seen.add(k.b64)
+    for k in revoked:
+        if k.b64 in seen:
+            raise Problem(f"{k.fingerprint} is both accepted and withdrawn")
+
+
+def stale(keys, revoked):
+    return [name for name, text in derived(keys, revoked).items()
+            if read(*name.split("/")) != text]
+
+
+def sync(keys, revoked, say=print):
+    validate(keys, revoked)
+    changed = []
+    for name, text in derived(keys, revoked).items():
+        if read(*name.split("/")) != text:
+            write(text, *name.split("/"))
+            changed.append(name)
+    for name in changed:
+        say(f"  wrote {name}")
+    port = path("freebsd", "tools", "sync-port")
+    if "man/beryllium.1" in changed and os.path.exists(port):
+        r = subprocess.run([sys.executable, port], capture_output=True, text=True, check=False)
+        last = (r.stdout.strip().splitlines() or [r.stderr.strip()])[-1]
+        say(f"  {last}" if r.returncode == 0 else
+            f"  sync-port failed ({last}); run freebsd/tools/sync-port yourself")
+    return changed
+
+
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).date()
+
+
+def warnings(keys):
+    out = []
+    now = today()
+    for k in keys:
+        if k.before:
+            left = (date_of(k.before) - now).days
+            if left < 0:
+                out.append(f"{k.name} ({k.fingerprint}) is no longer accepted: every release "
+                           "signed with it is refused")
+            elif left <= 45:
+                out.append(f"{k.name} ({k.fingerprint}) stops being accepted on "
+                           f"{words(date_of(k.before))}, in {left} day(s). The releases signed "
+                           "with it are refused from then on, the latest one too")
+        if date_of(k.after) > now:
+            out.append(f"{k.name} ({k.fingerprint}) is accepted only from "
+                       f"{words(date_of(k.after))}")
+    if not any(k.keytype == TOKEN for k in keys):
+        out.append("no hardware token is listed yet")
+    return out
+
+
+def do_list(_):
+    keys, revoked = load_allowed(), load_revoked()
+    print("Accepted:")
+    for k in keys:
+        print(f"  {k.fingerprint}  {k.kind}, {k.what}\n      {k.name}; {k.accepted()}")
+    if revoked:
+        print("Withdrawn:")
+        for k in revoked:
+            print(f"  {k.fingerprint}  {k.kind}\n      {k.name}; withdrawn {k.withdrawn}")
+    for w in warnings(keys):
+        print(f"Note: {w}.")
+    validate(keys, revoked)
+    out = stale(keys, revoked)
+    if out:
+        print("These copies differ from the lists (release-key sync writes them):")
+        for name in out:
+            print(f"  {name}")
+        return 1
+    print("install.sh and the documents agree with the lists.")
+    return 0
+
+
+def do_check(_):
+    keys, revoked = load_allowed(), load_revoked()
+    validate(keys, revoked)
+    out = stale(keys, revoked)
+    for name in out:
+        print(f"release-key: {name} differs from the key lists; run freebsd/tools/release-key sync",
+              file=sys.stderr)
+    if not out:
+        print(f"release-key: OK ({len(keys)} accepted, {len(revoked)} withdrawn)")
+    return 1 if out else 0
+
+
+def do_sync(_):
+    changed = sync(load_allowed(), load_revoked())
+    print(f"release-key: {len(changed)} file(s) written" if changed
+          else "release-key: every copy already agrees")
+    return 0
+
+
+def read_public(file):
+    try:
+        with open(file, encoding="utf-8", errors="replace") as f:
+            text = f.read(65536)
+    except OSError as e:
+        raise Problem(f"cannot read {file}: {e.strerror}") from None
+    if "PRIVATE KEY" in text:
+        raise Problem(f"{file} is the private half. Give the file beside it that ends in .pub; "
+                      "the private half never leaves your machine")
+    lines = [line for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    if len(lines) != 1 or len(lines[0].split()) < 2:
+        raise Problem(f"{file} is not a public key file (one line: type, key, comment)")
+    return lines[0].split()[0], lines[0].split()[1]
+
+
+def do_add(a):
+    if not NAME_RE.fullmatch(a.name):
+        raise Problem("the name is what the documents call the key: 3 to 40 letters, digits, "
+                      "spaces, commas, hyphens and parentheses (for example "
+                      "\"YubiKey 5C NFC, token 1\")")
+    keytype, b64 = read_public(a.file)
+    fp = check_key(keytype, b64)
+    before = None
+    if keytype == FILEKEY:
+        if not a.file_key_until:
+            raise Problem(f"{a.file} is a key file's key, not a hardware token's (that would be "
+                          f"{TOKEN}). A key file can be copied, so it is accepted only for a "
+                          "stated time: --file-key-until YYYYMMDD")
+        before = a.file_key_until
+        date_of(before)
+    elif a.file_key_until:
+        raise Problem("--file-key-until is for a key file; a token's key has no end date")
+    after = a.valid_after or (today() - datetime.timedelta(days=1)).strftime("%Y%m%d")
+    date_of(after)
+    keys, revoked = load_allowed(), load_revoked()
+    if any(k.b64 == b64 for k in keys):
+        raise Problem(f"{fp} is already accepted")
+    if any(k.b64 == b64 for k in revoked):
+        raise Problem(f"{fp} was withdrawn; a withdrawn key does not come back")
+    if any(k.name == a.name for k in keys + revoked):
+        raise Problem(f"another key is already called \"{a.name}\"")
+    key = Key(a.name, keytype, b64, after, before)
+    print(f"release-key: accepting {key.kind} key {fp}\n  {a.name}; {key.accepted()}")
+    sync(keys + [key], revoked)
+    print("Compare the fingerprint with the one ssh-keygen printed when the key was made.\n"
+          "Then run the tests, commit and merge: users' installers accept this key once\n"
+          "the change is on the main branch, and a release can be signed with it from then.")
+    return 0
+
+
+def find(keys, wanted):
+    wanted = wanted.strip()
+    short = wanted[len("SHA256:"):] if wanted.startswith("SHA256:") else wanted
+    if len(short) < 8:
+        raise Problem("give the fingerprint, or at least its first 8 characters after SHA256:")
+    hits = [k for k in keys if k.fingerprint[len("SHA256:"):].startswith(short)]
+    if len(hits) != 1:
+        raise Problem(f"{len(hits)} accepted keys have a fingerprint starting with {wanted}; "
+                      "release-key list shows them")
+    return hits[0]
+
+
+def do_withdraw(a):
+    keys, revoked = load_allowed(), load_revoked()
+    key = find(keys, a.fingerprint)
+    rest = [k for k in keys if k is not key]
+    if not rest:
+        raise Problem(f"{key.fingerprint} is the only key: add the new one first, and sign a "
+                      "release with it")
+    key.withdrawn = today().isoformat()
+    print(f"release-key: withdrawing {key.kind} key {key.fingerprint}\n  {key.name}")
+    sync(rest, revoked + [key])
+    print("From the commit that carries this, the installer refuses every release signed\n"
+          "with that key, the old ones too. Check first that the latest release is signed\n"
+          "with another key:  sh install.sh --verify-only")
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("list", help="the keys, and whether every copy agrees").set_defaults(f=do_list)
+    sub.add_parser("check", help="exit 1 if a copy differs").set_defaults(f=do_check)
+    sub.add_parser("sync", help="write the copies again").set_defaults(f=do_sync)
+    add = sub.add_parser("add", help="accept a new key")
+    add.add_argument("file", help="the public key file ssh-keygen wrote (it ends in .pub)")
+    add.add_argument("--name", required=True, help='what to call it, e.g. "YubiKey 5C NFC, token 1"')
+    add.add_argument("--valid-after", metavar="YYYYMMDD",
+                     help="first day it is accepted (default: yesterday, so that it holds in "
+                          "every time zone today)")
+    add.add_argument("--file-key-until", metavar="YYYYMMDD",
+                     help="take a key that is a file, accepted until this day")
+    add.set_defaults(f=do_add)
+    wd = sub.add_parser("withdraw", help="stop accepting a key")
+    wd.add_argument("fingerprint", help="SHA256:... as release-key list prints it")
+    wd.set_defaults(f=do_withdraw)
+    a = p.parse_args(argv)
+    try:
+        return a.f(a)
+    except Problem as e:
+        print(f"release-key: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

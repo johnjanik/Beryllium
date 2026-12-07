@@ -11,24 +11,34 @@ section 5.
 
 ## The keys
 
-| Key | Fingerprint | Accepted |
-|---|---|---|
-| Key file on the build machine, `release@beryllium` | `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc` (ED25519) | from 11 November 2026 until the end of 2026 |
+All sign under the name `release@beryllium`.
 
-Two hardware tokens (YubiKey 5C NFC) are to replace the key file. They
-were ordered on 12 November 2026 and are not in this list yet.
+<!-- release-keys: begin (written by freebsd/tools/release-key; do not edit) -->
+| Key | Fingerprint | Kind | Accepted |
+|---|---|---|---|
+| Build machine key | `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc` | ED25519, a key file | from 11 November 2026 until 1 January 2027 |
+<!-- release-keys: end -->
 
-The key file is the first stage. It protects a release against someone
+Hardware tokens (YubiKey 5C NFC) replace the key file. The first
+arrived on 7 December 2026; [SIGNING.md](../SIGNING.md) is the
+walkthrough for putting a token to use.
+
+The key file was the first stage. It protects a release against someone
 who gets at the GitHub account, or a token for it, and nothing else. It
 does not protect against code running as the maintainer on the build
-machine, which can read the file. That is why it stops being accepted at
-the end of 2026 without anyone having to remove it: **a release signed
-with a hardware token has to be out before 1 January 2027, or the
-installer will refuse the latest release from that day.**
+machine, which can read the file. That is why it stops being accepted on
+1 January 2027 without anyone having to remove it: **a release signed
+with a hardware token has to be out before that day, or the installer
+will refuse the latest release from then on.**
+
+A token's key cannot be read off the token. Each signature needs the
+token, its PIN, which the token itself checks, and a touch.
 
 `allowed_signers` and `revoked_keys` in this directory are the lists.
 `install.sh` carries the same lines inside itself, because it is fetched
-alone; `freebsd/tools/tests/test_install_sh.py` fails if they differ.
+alone. `freebsd/tools/release-key` writes the lists, the installer's
+copy and the fingerprints in the documents together, and
+`freebsd/tools/tests` fails if any of them differs.
 
 Whoever can change this repository's main branch can change both the
 installer and these lists. Signing does not help against that. Compare
@@ -46,7 +56,8 @@ ssh-keygen -Y verify -f allowed_signers -I release@beryllium -n beryllium-releas
 ```
 
 It must print `Good "beryllium-release" signature for release@beryllium`
-with a fingerprint from the table above. Then compare the package with
+with a fingerprint from the table above (`ED25519-SK key` for a hardware
+token). Then compare the package with
 the line for it in `RELEASE`:
 
 ```sh
@@ -65,31 +76,37 @@ sh install.sh --verify-only
 
 ## Signing a release (maintainer)
 
-`freebsd/tools/publish-release` signs with `~/.ssh/beryllium-release`
-(or `--key FILE`, or `BERYLLIUM_RELEASE_KEY`) and refuses to publish
-without a signature. Before it uploads anything it runs this checkout's
-`install.sh --verify-only` on the files it made, and after the upload it
-runs it again on what GitHub serves.
+[SIGNING.md](../SIGNING.md) is the walkthrough: setting up a token,
+making its key, getting the installer to accept it, signing, and
+retiring the key file.
 
-The key file has a passphrase, is readable by the maintainer's account
-alone, and is not kept loaded in an agent. Nothing that runs unattended
-(a nightly test job, a build jail) runs as a user that can read it.
+`freebsd/tools/publish-release` signs with the key named by `--key FILE`
+or `BERYLLIUM_RELEASE_KEY` (by default `~/.ssh/beryllium-release`) and
+refuses to publish without a signature. It refuses before it signs if
+that key is not in `allowed_signers`. Before it uploads anything it runs
+this checkout's `install.sh --verify-only` on the files it made, and
+after the upload it runs it again on what GitHub serves.
 
-## When the hardware tokens arrive
+Nothing that runs unattended (a nightly test job, a build jail) runs as
+a user that can read a key file, and a token is plugged in only to sign.
 
-1. On each token: `ssh-keygen -t ed25519-sk -O verify-required -C release@beryllium -f ~/.ssh/beryllium-release-token1`
-   (and `-token2`). Each signature then needs the PIN and a touch. On
-   FreeBSD the `security/u2f-devd` package gives the account access to
-   the device. Not yet tried on the maintainer's machine.
-2. Add both public keys to `allowed_signers` here and to the same list
-   in `install.sh`, with `namespaces="beryllium-release"` and a
-   `valid-after`. Keep one token somewhere else.
-3. Sign one release with a token while the key file is still listed.
-4. Put the key file's public key in `revoked_keys`, here and in
-   `install.sh`, and delete the private key.
+## Adding and withdrawing a key
 
-## Withdrawing a key
+```sh
+freebsd/tools/release-key list
+```
 
-Add its public key line to `revoked_keys` here and in `install.sh`. The
-installer refuses every release signed with it from then on, the old
-ones too.
+```sh
+freebsd/tools/release-key add --name "YubiKey 5C NFC, token 1" ~/.ssh/beryllium-release-token1.pub
+```
+
+```sh
+freebsd/tools/release-key withdraw SHA256:WqmnUvCQ
+```
+
+`add` takes a hardware token's public key and accepts it from the day
+before, so that it holds in every time zone at once. `withdraw` moves a
+key to `revoked_keys`: the installer then refuses every release signed
+with it, the old ones too. Both write this directory's lists,
+`install.sh` and the fingerprints in the documents, and neither reaches
+a user before the commit is on the main branch.

@@ -17,9 +17,12 @@
 # Signing (plan/18 section 5; freebsd/release-keys/README.md): RELEASE
 # names the release (version, tag, commit, date) and lists the SHA-256 of
 # every file in it, and RELEASE.sig is its signature, made with the key in
-# ~/.ssh/beryllium-release (or --key FILE, or BERYLLIUM_RELEASE_KEY; a
-# hardware token's key file works the same). A release is not published
-# without it. Before anything is uploaded, this checkout's install.sh
+# ~/.ssh/beryllium-release (or --key FILE, or BERYLLIUM_RELEASE_KEY). With
+# a hardware token's key file, ssh-keygen asks for the token's PIN and then
+# for a touch (freebsd/SIGNING.md is the walkthrough). A release is not
+# published without a signature, and nothing is signed with a key that
+# freebsd/release-keys/allowed_signers does not list: users' installers
+# would refuse it. Before anything is uploaded, this checkout's install.sh
 # verifies what was made (install.sh --verify-only), and after the upload
 # it verifies what GitHub serves. SHA256SUMS is still written, for older
 # copies of install.sh and for checking by hand.
@@ -84,6 +87,17 @@ manifest_of() {
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
 COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD)
+
+# The key has to be one this checkout's installer accepts. Said before
+# anything is signed, where the public half lies beside the key (ssh-keygen
+# writes the two together): with a token, a signature costs a PIN and a
+# touch. Without that file the check after signing still holds.
+if [ -f "$KEY.pub" ]; then
+	keyblob=$(awk 'NF >= 2 && $1 !~ /^#/ { print $2; exit }' "$KEY.pub")
+	[ -n "$keyblob" ] || die "$KEY.pub is not a public key file"
+	grep -v '^#' "$REPO_ROOT/freebsd/release-keys/allowed_signers" | grep -qF -- " $keyblob" ||
+		die "the key $KEY is not in freebsd/release-keys/allowed_signers, so users' installers would refuse a release it signed. Add it (freebsd/tools/release-key add --name NAME $KEY.pub), merge that, and publish from the merged commit. Nothing was signed or published"
+fi
 [ -z "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ] ||
 	die "the checkout has uncommitted changes; the release must match a commit"
 [ -n "$(git -C "$REPO_ROOT" branch -r --contains "$COMMIT")" ] ||

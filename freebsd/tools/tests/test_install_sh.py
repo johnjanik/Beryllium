@@ -25,6 +25,8 @@ import tempfile
 import textwrap
 import unittest
 
+import softtoken
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 INSTALL = os.path.join(REPO, "install.sh")
@@ -1400,8 +1402,93 @@ class PublishReleaseTests(Harness):
         r = self.run_sh(PUBLISH, "--dry-run", "v0.20.3.1", self.pkgfile, STUB_DIRTY="",
                         STUB_UNPUSHED="", BERYLLIUM_RELEASE_KEY=key("another"))
         self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is not in freebsd/release-keys/allowed_signers", r.stderr)
+        self.assertIn("freebsd/tools/release-key add", r.stderr)
+        self.assertIn("Nothing was signed or published", r.stderr)
+        self.assertNotIn("Signing file", r.stderr)   # said before the signature is made
+        self.assertNotIn("gh release create", r.stdout)
+
+    def test_a_listed_key_the_installer_no_longer_takes_publishes_nothing(self):
+        """In the list, but the installer in this checkout does not accept
+        it (here: the installer carries another key). The signature is
+        made, the installer's own check refuses it, nothing goes out."""
+        installer_with(os.path.join(self.root, "install.sh"), signers_line("another"))
+        r = self.run_sh(PUBLISH, "--dry-run", "v0.20.3.1", self.pkgfile, STUB_DIRTY="",
+                        STUB_UNPUSHED="")
+        self.assertNotEqual(r.returncode, 0)
         self.assertIn("install.sh does not accept the signed release", r.stderr)
         self.assertNotIn("gh release create", r.stdout)
+
+    def test_a_key_without_its_public_half_is_checked_after_signing(self):
+        for name, accepted in (("release", True), ("another", False)):
+            lone = os.path.join(self.tmp, "lone-" + name)
+            shutil.copy(key(name), lone)
+            os.chmod(lone, 0o600)
+            r = self.run_sh(PUBLISH, "--dry-run", "--key", lone, "v0.20.3.1", self.pkgfile,
+                            STUB_DIRTY="", STUB_UNPUSHED="")
+            self.assertEqual(r.returncode == 0, accepted, r.stderr)
+            self.assertEqual("gh release create" in r.stdout, accepted)
+            if not accepted:
+                self.assertIn("install.sh does not accept the signed release", r.stderr)
+
+    @unittest.skipUnless(softtoken.HAVE_OPENSSL, "needs openssl")
+    def test_a_release_signed_with_a_token_goes_out_under_its_fingerprint(self):
+        """A hardware token's key. ssh-keygen -Y sign would ask the token;
+        here a stand-in answers that one call (softtoken.py). The key
+        check before signing, the installer's verification and the notes
+        are the real scripts with the real ssh-keygen."""
+        token = softtoken.SoftToken(self.tmp, "token1")
+        keyfile = os.path.join(self.tmp, "beryllium-release-token1")
+        with open(keyfile, "w") as f:
+            f.write("what tells the token which key to use\n")
+        shutil.copy(token.pub, keyfile + ".pub")
+        line = f'{SIGNER} namespaces="{NAMESPACE}",valid-after="20261111" {token.public_line()}'
+        signer = os.path.join(self.tmp, "token-signs.py")
+        with open(signer, "w") as f:
+            f.write(textwrap.dedent(f"""\
+                import sys
+                sys.path.insert(0, {HERE!r})
+                from softtoken import SoftToken
+                key, namespace, path = sys.argv[1:]
+                assert key == {keyfile!r}, key
+                with open(path, "rb") as f:
+                    message = f.read()
+                with open(path + ".sig", "w") as f:
+                    f.write(SoftToken({self.tmp!r}, "token1").sign(message, namespace))
+                """))
+        with open(os.path.join(self.bin, "ssh-keygen"), "w") as f:
+            f.write(textwrap.dedent(f"""\
+                #!/bin/sh
+                # -Y sign -f KEY -n NAMESPACE FILE is the token's; the rest is real.
+                if [ "$1" = -Y ] && [ "$2" = sign ]; then
+                    exec {sys.executable} {signer} "$4" "$6" "$7"
+                fi
+                exec {shutil.which("ssh-keygen")} "$@"
+                """))
+        os.chmod(os.path.join(self.bin, "ssh-keygen"), 0o755)
+
+        # Before its key is in the list, nothing is signed.
+        r = self.run_sh(PUBLISH, "--dry-run", "--key", keyfile, "v0.20.3.1", self.pkgfile,
+                        STUB_DIRTY="", STUB_UNPUSHED="")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is not in freebsd/release-keys/allowed_signers", r.stderr)
+
+        installer_with(os.path.join(self.root, "install.sh"), signers_line() + "\n" + line)
+        with open(os.path.join(self.root, "freebsd", "release-keys", "allowed_signers"), "a") as f:
+            f.write(line + "\n")
+        r = self.run_sh(PUBLISH, "--dry-run", "--key", keyfile, "v0.20.3.1", self.pkgfile,
+                        STUB_DIRTY="", STUB_UNPUSHED="")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        fingerprint = token.fingerprint()
+        self.assertIn('Signature verified: Good "beryllium-release" signature for '
+                      f"release@beryllium with ED25519-SK key {fingerprint}", r.stdout)
+        self.assertIn(f", signed with {fingerprint}:", r.stdout)
+        self.assertTrue(r.stdout.rstrip().splitlines()[-1].startswith(
+            "+ gh release create v0.20.3.1 "), r.stdout[-300:])
+        outdir = r.stdout.split("release files in ")[1].split(",")[0]
+        with open(os.path.join(outdir, "NOTES.md")) as f:
+            self.assertIn(f"`{fingerprint}`", f.read())
+        shutil.rmtree(outdir)
 
     def test_a_tag_the_manifest_cannot_carry(self):
         for tag in ("0.20.3.1", "v0.20.3.1;reboot", "latest"):

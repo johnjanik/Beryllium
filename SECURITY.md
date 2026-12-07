@@ -200,14 +200,10 @@ maintainer files it there.
   than the one installed, then the package's digest and version, before
   anything runs with privileges, and installs nothing that fails.
   `sh install.sh --verify-only` does the checks and stops.
-- The release key: `release@beryllium`, ED25519, fingerprint
-  `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`. It is a key file
-  on the build machine, accepted until the end of 2026; two hardware
-  tokens are to replace it. The list of keys, how to check a release by
+- The release keys are listed by fingerprint under
+  [The release keys](#the-release-keys) below. How to check a release by
   hand and how a key is withdrawn are in
-  [freebsd/release-keys](freebsd/release-keys/README.md). The same
-  fingerprint is in the manual page installed with the package
-  (`man beryllium`) and in the notes of each release; compare them.
+  [freebsd/release-keys](freebsd/release-keys/README.md).
 - What signing does not cover: whoever can change this repository's main
   branch can change the installer and the key list together, and a
   compromised build machine builds a package that is then signed.
@@ -224,6 +220,21 @@ maintainer files it there.
   (`freebsd/tools/check-provenance`). It also refuses a package built with
   a compiler cache (`compiler_cache` in the manifest, from 0.20.3.19): in a
   release, every object file came from the compiler during that build.
+
+### The release keys
+
+All sign under the name `release@beryllium`:
+
+<!-- release-keys: begin (written by freebsd/tools/release-key; do not edit) -->
+- `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`: Build machine key (ED25519, a key file). Accepted from 11 November 2026 until 1 January 2027.
+<!-- release-keys: end -->
+
+A key that is a file can be copied by code running as the maintainer on
+the build machine, so it is accepted for a stated time only. A hardware
+token's key cannot leave the token, and each signature needs the token,
+its PIN and a touch. The same fingerprints are in the manual page
+installed with the package (`man beryllium`), and the notes of each
+release name the key that signed it; compare them.
 - The design, with what was tried against it, is in
   [plan/18](plan/18-REMAINING-WORK.md) section 5 (review finding BER-06
   of [plan/16](plan/16-ADVERSARIAL-REVIEW-2026-11-07.md)).

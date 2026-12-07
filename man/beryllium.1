@@ -434,15 +434,20 @@ in the repository, verifies the signature of a release before it
 installs the package, and
 .Ql sh install.sh --verify-only
 checks a release without installing it.
-The release key is
+The release keys, which all sign under the name
 .Ql release@beryllium ,
-of type ED25519, with the fingerprint
+were these when this page was written:
+.\" release-keys: begin (written by freebsd/tools/release-key; do not edit)
 .Bd -literal -offset indent
 SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc
+    ED25519, a key file: Build machine key
+    accepted from 11 November 2026 until 1 January 2027
 .Ed
+.\" release-keys: end
 .Pp
-It is a key file on the build machine and is accepted until the end of
-2026; hardware tokens are to replace it.
+A key that is a file is accepted for a stated time only.
+A hardware token's key cannot be copied, and each signature made with
+it needs the token, its PIN and a touch.
 The list of keys in force is in
 .Pa freebsd/release-keys
 in the repository.
