@@ -227,6 +227,7 @@ All sign under the name `release@beryllium`:
 
 <!-- release-keys: begin (written by freebsd/tools/release-key; do not edit) -->
 - `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`: Build machine key (ED25519, a key file). Accepted from 11 November 2026 until 1 January 2027.
+- `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`: YubiKey 5C NFC, token 1 (ED25519-SK, a hardware token). Accepted from 7 December 2026.
 <!-- release-keys: end -->
 
 A key that is a file can be copied by code running as the maintainer on
