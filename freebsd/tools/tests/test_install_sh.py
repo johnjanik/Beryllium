@@ -771,6 +771,9 @@ class InstallBuildTests(Harness):
         self.assertEqual(r.returncode, 0, r.stderr)
         out = r.stdout
         src = os.path.join(self.env["HOME"], "Beryllium")
+        # The installer looks at the machine for a ports tree, and uses the
+        # one it finds. So does this test: on the build machine there is one.
+        own_tree = " -m null -M /usr/ports" if os.path.isfile("/usr/ports/Mk/bsd.port.mk") else ""
         for line in [
                 "+ doas pkg install -y poudriere",
                 f"+ git clone --branch main --recurse-submodules "
@@ -779,7 +782,7 @@ class InstallBuildTests(Harness):
                 "    USE_TMPFS=no",
                 "    ALLOW_MAKE_JOBS=yes",
                 "+ doas poudriere jail -c -j 160amd64 -v 16.0-CURRENT -a amd64",
-                "+ doas poudriere ports -c -p default",
+                "+ doas poudriere ports -c -p default" + own_tree,
                 f"+ doas poudriere ports -c -p beryllium -m null -M {src}/freebsd/ports",
                 "+ doas poudriere bulk -j 160amd64 -p default -O beryllium -b latest www/beryllium",
                 "+ pkg add <the new beryllium package>"]:
@@ -830,12 +833,21 @@ class InstallBuildTests(Harness):
                     % tuple(owner.split(":")))
         os.chmod(path, 0o755)
 
+    def poudriere_under(self, base, more=""):
+        """A poudriere.conf with BASEFS in a place of the test's own. The
+        installer looks whether the cache directory is there already; under
+        /usr/local/poudriere, on the build machine, it is."""
+        with open(self.env["BERYLLIUM_POUDRIERE_CONF"], "w") as f:
+            f.write(f"BASEFS={base}\n{more}")
+
     def test_ccache_is_its_own_build_set(self):
+        base = os.path.join(self.tmp, "pd")
+        self.poudriere_under(base)
         r = self.ccache_build()
         self.assertEqual(r.returncode, 0, r.stderr)
         out = r.stdout
         d = os.path.join(self.tmp, "poudriere.d")
-        cache = "/usr/local/poudriere/ccache-beryllium"
+        cache = f"{base}/ccache-beryllium"
         for line in [
                 f"+ doas mkdir -p {d}",
                 f"+ append to {d}/ccache-poudriere.conf:",
@@ -854,6 +866,17 @@ class InstallBuildTests(Harness):
         main = out.split("Compiler cache for the build set")[0]
         self.assertNotIn("CCACHE", main)
         self.assertFalse(os.path.exists(d), "a dry run changed the system")
+        self.assertFalse(os.path.exists(base), "a dry run changed the system")
+
+    @unittest.skipIf(os.path.isdir("/usr/local/poudriere/ccache-beryllium"),
+                     "this machine has the cache directory already")
+    def test_ccache_goes_under_poudrieres_own_place_by_default(self):
+        r = self.ccache_build()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        cache = "/usr/local/poudriere/ccache-beryllium"
+        for line in [f"    CCACHE_DIR={cache}", f"+ doas mkdir -p {cache}",
+                     f"+ doas chown -R nobody:nobody {cache}"]:
+            self.assertIn(line + "\n", r.stdout)
 
     @unittest.skipUnless(HAVE_SSH_KEYGEN, "needs ssh-keygen")
     def test_ccache_goes_with_build(self):
@@ -893,17 +916,15 @@ class InstallBuildTests(Harness):
         self.assertNotIn("CCACHE_DIR=/usr/local/poudriere", r.stdout)
 
     def test_ccache_directory_belongs_to_whoever_compiles(self):
-        conf = self.env["BERYLLIUM_POUDRIERE_CONF"]
+        base = os.path.join(self.tmp, "pd")
         for text, owner in [("BUILD_AS_NON_ROOT=no\n", "root:wheel"),
                             ("PORTBUILD_USER=root\n", "root:wheel"),
                             ("PORTBUILD_USER=builder\nPORTBUILD_UID=2000\n", "2000:2000"),
                             ("PORTBUILD_USER=builder\n", "65532:65532"),
-                            ("BASEFS=/pd\n", "nobody:nobody")]:
-            with open(conf, "w") as f:
-                f.write(text)
+                            ("", "nobody:nobody")]:
+            self.poudriere_under(base, text)
             r = self.ccache_build()
             self.assertEqual(r.returncode, 0, r.stderr)
-            base = "/pd" if "BASEFS" in text else "/usr/local/poudriere"
             self.assertIn(f"+ doas chown -R {owner} {base}/ccache-beryllium\n", r.stdout, text)
 
     def test_ccache_warns_about_a_directory_the_build_cannot_write(self):
