@@ -709,10 +709,12 @@ When the suite passes:
    Check: the last command prints nothing. A library it prints is one
    the servers do not offer yet. Nobody but you could install the
    release, so wait a day and run the three commands again.
-5. Publish, from `main`, with the package of a clean build:
+5. Publish, from `main`, with the package of a clean build. The
+   release is signed with a hardware token: [SIGNING.md](SIGNING.md),
+   part D, is this step in full, with a rehearsal first.
 
    ```sh
-   freebsd/tools/publish-release v0.22.7.23 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
+   freebsd/tools/publish-release --key ~/.ssh/beryllium-release-token1 v0.22.7.23 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
    ```
 
 6. Write into the release notes and into `plan/11` how many days passed

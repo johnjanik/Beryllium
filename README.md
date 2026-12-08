@@ -523,11 +523,16 @@ updater.
 Releases are signed from 0.20.3.19 on, with a key that is not on GitHub.
 The installer verifies the signature, that the release is the one asked
 for and not older than the one installed, and the package's digest, and
-installs nothing that fails. The key's fingerprint is
-`SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`; it is also in
-[SECURITY.md](SECURITY.md), in `man beryllium` and in each release's
-notes, and [freebsd/release-keys](freebsd/release-keys/README.md) says how
-to check a release by hand. 0.20.3.18, the release before that, is not
+installs nothing that fails. The keys it accepts, by fingerprint:
+
+<!-- release-keys: begin (written by freebsd/tools/release-key; do not edit) -->
+- `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`: Build machine key (ED25519, a key file). Accepted from 11 November 2026 until 1 January 2027.
+<!-- release-keys: end -->
+
+The same fingerprints are in [SECURITY.md](SECURITY.md) and in
+`man beryllium`, each release's notes name the key that signed it, and
+[freebsd/release-keys](freebsd/release-keys/README.md) says how to check a
+release by hand. 0.20.3.18, the release before signing began, is not
 signed: the installer knows its package by its SHA-256 and installs that
 package, and no other, when asked for it by name
 (`sh install.sh --release v0.20.3.18`). The latest release has to be
@@ -827,6 +832,7 @@ edited; Beryllium's changes are separate patches applied after it.
 | `flags.freebsd.gn` | FreeBSD build flags appended to the upstream `flags.gn` |
 | `freebsd/ports/` | The Poudriere port, with the imported FreeBSD Chromium patch set |
 | `freebsd/UPDATING.md` | How the maintainer brings Beryllium to a new Chromium security release, step by step |
+| `freebsd/SIGNING.md` | How the maintainer signs a release with a hardware token, step by step |
 | `freebsd/tests/` | The browser test suite and the Capsicum kernel tests |
 | `freebsd/tools/` | Build, patch, release and checking tools |
 | `artwork/` | Vector masters of the logo and wordmark, the icons, and the source art sheet (CC BY 4.0) |

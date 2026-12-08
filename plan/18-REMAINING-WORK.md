@@ -1114,6 +1114,35 @@ own OpenSSH has had these key types since November 2021; the user needs
 access to the USB device, for which the `security/u2f-devd` package
 installs the rules. *Not yet verified* on the owner's 16.0-CURRENT.
 
+**7 December 2026: the first token arrived.** The procedure is written
+down in [freebsd/SIGNING.md](../freebsd/SIGNING.md), and three things
+in the paragraph above are out of date:
+
+- On FreeBSD 15 and later the `u2f-devd` package is not needed. The
+  system has its own driver, `u2f(4)`, loaded when a token is plugged
+  in; its device belongs to the group `u2f`, which is in the base
+  system's group file. (Read in FreeBSD's source, `sys/dev/hid/u2f.c`
+  and `etc/group`, as of that day.)
+- Adding a key meant editing seven files by hand that have to agree,
+  `install.sh` among them. `freebsd/tools/release-key` now writes the
+  two lists, the installer's copy and the fingerprints in the
+  documents together, and withdraws a key the same way.
+- `publish-release` refuses, before it signs, a key that the list does
+  not hold. With a token a signature costs a PIN and a touch.
+
+One token is in hand, not two. Until the second is added, a lost token
+means days without the means to sign, and nothing worse: a new key is
+added by a commit. The walkthrough's part F says so.
+
+What is tried: the tool, the installer and the release tool against a
+software stand-in for a token (`freebsd/tools/tests/softtoken.py`),
+which the real `ssh-keygen` takes for one. OpenSSH calls a signature
+good whose flags say the token was not touched; the installer cannot
+see the difference, and the protection is the token's own, which
+refuses to sign without its PIN because the key is made with
+`verify-required`. What is not tried: every step with the YubiKey
+itself, and every step on FreeBSD.
+
 **Transition.** From the first signed release, `latest` requires a
 signature. An older tag installs only with `--release TAG
 --allow-unsigned`, which says what it is doing. If `ssh-keygen` is
