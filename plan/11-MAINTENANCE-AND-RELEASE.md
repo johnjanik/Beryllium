@@ -522,3 +522,83 @@ The same run showed `freebsd/ports/www/beryllium/work/` as an untracked
 directory: the ports framework's work directory, left by running `make`
 in the port itself. `git add -A`, which UPDATING.md's step 11 uses,
 would have taken it into a commit. The repository ignores it now.
+
+## 13. The first test runs of 0.22.7.23 (8 December 2026)
+
+The browser suite ran three times on the first build of the update, on
+the build machine (16.0-CURRENT, NVIDIA, KDE Plasma on Wayland).
+
+| Run | Pass | Fail | Skipped |
+|---|---|---|---|
+| Default settings, 19:30 | 35 | 0 | 11 |
+| With the renderer lockdown, 19:34 | 36 | 6 | 4 |
+| With the renderer lockdown and `procstat` allowed to read, 21:24 | 41 | 1 | 4 |
+
+**Default settings: everything that ran passed.** Media, rendering,
+fonts, the privacy group (canvas noise per site, nothing contacted when
+idle, services off in a new profile), the toolbar in ten layouts and
+the stability group behave on Chromium 158 as they did on 156.
+
+**The first lockdown run, five of the six failures: the machine.**
+`security.bsd.unprivileged_proc_debug` was 0 during the run, so
+`procstat` could not read the renderers' descriptors and `lldb` could
+not attach. The gate counts a renderer it cannot read as a failure when
+the lockdown was asked for, and five tests read descriptors. The
+terminal said so before the first test. The report did not, and the
+walkthrough's step 13 did not say to look. Both do now: the report's
+header has a line for the setting, and step 13 has the check.
+
+Run again with the setting at 1, all five passed. What they read, on
+Chromium 158 for the first time:
+
+- four renderers' descriptors, 20 to 36 each, none outside the policy,
+  and the same for five renderers whose own limits were switched off,
+  so that the browser's cut before sending stands alone;
+- eight renderers holding no directory and no writable file, and their
+  shared memory anonymous with the rights the policy names;
+- one thread in a renderer when `RendererMain` begins and one at the
+  lockdown point, under `lldb`;
+- 180 of the browser's own descriptors, and none of four renderers that
+  had given up being traced.
+
+The lockdown's log in that run: 8 reports, 8 renderers attested by the
+kernel when they connected, 32 to 82 ms from launch to that, no
+descriptor received outside the policy.
+
+**The sixth failure: the browser.** `test_nothing_is_refused_after_the_lockdown`
+found 198 calls that capability mode refused, 22 in each of 9
+renderers: `access` and `fstatat` from libfontconfig, under
+`gfx::InitializeGlobalFontConfigAsync` on a pool thread. Both lockdown
+runs show the same count and the same eight stacks, and nothing else
+was refused in either.
+
+- FreeBSD's port warms a renderer up before its sandbox:
+  `PreinitializeSandbox()` calls `gfx::InitializeFonts()`. In Chromium
+  156 that read fontconfig's configuration on the calling thread,
+  before the lockdown.
+- Chromium 158 has a feature, on by default, that hands this to the
+  thread pool. A renderer has one thread at its lockdown, so the task
+  ran afterwards and was refused every file.
+- Pages drew with the same fonts as in the run without the lockdown
+  (the fonts test names the font for each of eleven scripts, and the
+  two lists are equal): a renderer matches fonts through the browser.
+  What a renderer's own empty fontconfig would break was not looked
+  for.
+
+The correction is `patches/security/beryllium-fonts-before-lockdown.patch`:
+a child process takes the synchronous branch, the browser keeps the
+asynchronous start. It makes the tree 0.22.7.24. It was written against
+the source as the build has it and has not been compiled; the same test
+is its proof.
+
+What this adds to section 9's list of what an update needs: a new
+Chromium can move work behind the lockdown without touching any file
+Beryllium patches. No patch failed to apply, no check failed, and the
+default run passed. Only the lockdown run's own gate saw it, which is
+what the gate is for, and it is one more reason that the lockdown run
+is part of step 13 and not an extra.
+
+Also seen that day: Helium tagged 0.23.0 on 7 December, on Chromium
+159.0.8154.58. Chrome's stable channel was still at 158.0.8127.107 on
+8 December, so there was nothing newer to ship; the next move is a new
+major.

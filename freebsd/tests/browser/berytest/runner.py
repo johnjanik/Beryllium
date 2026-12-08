@@ -67,6 +67,24 @@ def system_info():
             "python": sys.version.split()[0]}
 
 
+def proc_debug_line(setting, lockdown):
+    """What a report's header says about security.bsd.unprivileged_proc_debug
+    ("" on a machine without it). With 0, procstat and lldb cannot read this
+    user's other processes. The lockdown gate's tests that read a renderer's
+    descriptors then fail for that reason alone, and whoever reads the
+    report should see it at the top and not in five tracebacks (the first
+    lockdown run of 0.22.7.23, 8 December 2026)."""
+    if setting is None:
+        return ""
+    if setting != "0":
+        return setting
+    line = "0: procstat and lldb cannot read this user's processes"
+    if lockdown:
+        line += ("; the gate's tests that read a renderer's descriptors fail for that reason "
+                 "alone. For the run, as root: sysctl security.bsd.unprivileged_proc_debug=1")
+    return line
+
+
 def run(ctx, suite):
     stream = io.StringIO()
     tee = Tee(sys.stdout, stream)
@@ -82,6 +100,10 @@ def run(ctx, suite):
     info["browser_args"] = " ".join(args) or "(none)"
     info["renderer_lockdown"] = ("requested (the sandbox tests are a gate)"
                                  if capsicum.lockdown_requested(ctx.options) else "not requested")
+    proc_debug = proc_debug_line(capsicum.proc_debug_setting(),
+                                 capsicum.lockdown_requested(ctx.options))
+    if proc_debug:
+        info["unprivileged_proc_debug"] = proc_debug
     report = {"started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started)),
               "seconds": round(time.time() - started),
               "info": info, "options": vars(ctx.options),

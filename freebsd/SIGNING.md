@@ -322,10 +322,10 @@ Push the branch, open a pull request, and merge when CI passes. From
 the merge on, a copy of `install.sh` fetched from the main branch
 accepts both keys.
 
-The package of 0.22.7.23 that is already built does not have to be
-built again for this. `publish-release` compares a package's patches
-and versions with the checkout, and this commit changes neither. The
-manual page inside that package still names the key file alone; the
+A package that is already built does not have to be built again for
+a new key. `publish-release` compares a package's patches and versions
+with the checkout, and this commit changes neither. The manual page
+inside such a package names the keys of the day it was built; the
 release notes name the key that signed.
 
 Also put the token's fingerprint somewhere your GitHub login does not
@@ -337,7 +337,9 @@ a careful user finds out.
 
 This is step 13 of [UPDATING.md](UPDATING.md) with the token's key. Do
 that step's checks first: the suite passes, the README is up to date,
-FreeBSD's servers offer the package's libraries.
+FreeBSD's servers offer the package's libraries. The tag in the
+commands below is the one of the release you are publishing: `v` and
+the package's version.
 
 ### Step D1: be on the merged main
 
@@ -358,7 +360,7 @@ makes the release files, signs them with the token, and runs this
 checkout's installer on them.
 
 ```sh
-freebsd/tools/publish-release --dry-run --key ~/.ssh/beryllium-release-token1 v0.22.7.23 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
+freebsd/tools/publish-release --dry-run --key ~/.ssh/beryllium-release-token1 v0.22.7.24 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
 ```
 
 It asks for the PIN and a touch, as in step B5.
@@ -369,7 +371,7 @@ Check, in its output:
   with the fingerprint on your paper;
 - `publish-release: release files in ..., signed with SHA256:...`, the
   same fingerprint;
-- a last line that starts with `+ gh release create v0.22.7.23`.
+- a last line that starts with `+ gh release create v0.22.7.24`.
 
 Nothing was uploaded.
 
@@ -379,11 +381,11 @@ The same command without `--dry-run`. It asks for the PIN and a touch
 again, because it signs again:
 
 ```sh
-freebsd/tools/publish-release --key ~/.ssh/beryllium-release-token1 v0.22.7.23 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
+freebsd/tools/publish-release --key ~/.ssh/beryllium-release-token1 v0.22.7.24 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
 ```
 
 Check: the last line is
-`publish-release: v0.22.7.23 is published and verifies`. The tool has
+`publish-release: v0.22.7.24 is published and verifies`. The tool has
 by then fetched the release back from GitHub and run the installer's
 checks on it.
 

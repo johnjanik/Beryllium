@@ -10,11 +10,12 @@ Status: **builds and runs** up to 0.20.3.22. The 16.0-CURRENT build of
 3 November 2026 is released as v0.20.3.1-1; what works and what is tested
 is in `plan/13-FEATURE-MATRIX.md`.
 
-Since 5 December 2026 the port is at **0.22.7.23**: Helium 0.22.7 on
-Chromium 158.0.8127.107, the security update. **It has not been built
-yet.** Steps 8 and 9 below have a part that applies to this update only,
-and "What to expect from the first builds" at the end says where the
-first build is most likely to stop.
+The port is at **0.22.7.24**: Helium 0.22.7 on Chromium 158.0.8127.107,
+the security update. Its predecessor 0.22.7.23, the same without one
+patch, was built on 7 December 2026 and tested on 8 December. Steps 8
+and 9 below have a part that applies to this update only, and "What to
+expect from the first builds" at the end says what the first build
+showed.
 
 `install.sh --build` at the top of the repository runs the steps below
 for you (with `--dry-run` to see them first). Follow them by hand to
@@ -177,7 +178,7 @@ freebsd/tools/sync-port --check
 
 After a Chromium update, also bring `/usr/ports` up to date. The port is
 derived from FreeBSD's `www/chromium` at a ports commit of that week
-(for 0.22.7.23: `e4a0447f`, 5 December 2026) and expects the build
+(for 0.22.7.23 and 0.22.7.24: `e4a0447f`, 5 December 2026) and expects the build
 dependencies of that tree. With an older tree Poudriere finds the
 official packages newer than its ports, and compiles the dependencies
 itself or fails on one.
@@ -190,13 +191,13 @@ doas git -C /usr/ports pull
 
 Moving Beryllium to a new Helium and Chromium release is a procedure of
 its own, [../UPDATING.md](../UPDATING.md). This step is what the build
-machine needs after such a move, and for 0.22.7.23 in particular.
+machine needs after such a move, and for Helium 0.22.7 in particular.
 
 After the `helium` submodule moves to a new Helium release, the
 distfiles change: a new Chromium tarball, a new Helium source archive,
 and whatever else Helium and FreeBSD's port pinned anew. `distinfo` has
 to hold a checksum for each. This step downloads them all (about 1.2 GB
-for 0.22.7.23, mostly the Chromium tarball) into the cache Poudriere
+for Helium 0.22.7, mostly the Chromium tarball) into the cache Poudriere
 uses, and checks them.
 
 **For Helium 0.22.7 `distinfo` is already written, and one line of it is
@@ -494,11 +495,21 @@ has not been measured.
 
 ## What to expect from the first builds
 
-- **The first build of 0.22.7.23 (Chromium 158).** Nothing of it has
-  been compiled. Every patch was applied to the real 158.0.8127.107
-  source outside a build: FreeBSD's 1,680 (two refreshed), Helium's 429
-  and Beryllium's 31, with no failure. Where the build is most likely to
-  stop, in the order the phases run:
+- **The first build of Chromium 158, 0.22.7.23, went through** (7
+  December 2026). Two things came after the build:
+  - *install*: `pkg add` refused the package with `Missing shlib
+    libsndio.so.9.0`. The machine had an older sndio than the build
+    used. Step 11 says what to do;
+  - *test*: with the renderer lockdown on, fontconfig's start-up ran
+    after the lockdown and was refused its files. One patch more
+    (`security/beryllium-fonts-before-lockdown.patch`) makes the tree
+    0.22.7.24, which has not been built.
+
+  Before that build every patch had been applied to the real
+  158.0.8127.107 source outside a build: FreeBSD's 1,680 (two
+  refreshed), Helium's 429 and Beryllium's 31, with no failure. Where a
+  build of a new Chromium is most likely to stop, in the order the
+  phases run:
   - *fetch or checksum*: the Helium archive's checksum (step 9), or a
     crate that crates.io no longer serves;
   - *patch*: a patch that GNU patch on FreeBSD treats differently from

@@ -1,0 +1,64 @@
+Beryllium: a child process reads fontconfig's files before it is confined
+
+Purpose: feature matrix S-REN-02 (warm-up before the lockdown: what a
+  renderer needs from the system is read before cap_enter()).
+  FreeBSD's port warms a renderer up before its sandbox:
+  SandboxLinux::PreinitializeSandbox() calls gfx::InitializeFonts(), so
+  that fontconfig has read its configuration and its caches while the
+  process may still open files. The lockdown follows in InitializeSandbox().
+  Chromium 158 changed what InitializeFonts() does. With the feature
+  AsyncFontconfigInitialization, on by default, it hands fontconfig's
+  start to the thread pool. In a renderer the pool has no thread yet at
+  that point (the lockdown's log counts one thread), so the task runs
+  after cap_enter(), and capability mode refuses every file it asks for:
+  22 calls per renderer, access() and fstatat() from libfontconfig under
+  gfx::InitializeGlobalFontConfigAsync. Chromium 156 read them on the
+  calling thread, before the lockdown.
+  - ui/gfx/font_util.cc: on a BSD, a child process (one started with
+    --type) takes the synchronous branch whatever the feature says. The
+    browser is never confined and keeps the asynchronous start, which is
+    there so that a slow font cache does not hold up its first window.
+  Found by the suite's own gate: the first lockdown run of 0.22.7.23, 8
+    December 2026, test_nothing_is_refused_after_the_lockdown, 198 refused
+    calls in 9 renderers, each with the stack that made it. Pages drew
+    with the same fonts as without the lockdown in that run (test_45_fonts):
+    a renderer matches fonts through the browser. What a renderer's own
+    empty fontconfig would break was not looked for.
+  Not built or run: written against the source as the build has it
+    (patch-workbench, 8 December 2026). The gate named above is its test.
+
+Refreshed against: Chromium 158.0.8127.107 with the FreeBSD patch set of
+  5 December 2026 (ports e4a0447f) and Helium 0.22.7.
+
+--- a/ui/gfx/font_util.cc
++++ b/ui/gfx/font_util.cc
+@@ -11,6 +11,7 @@
+ #include <fontconfig/fontconfig.h>
+ 
+ #include "base/check.h"
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "ui/gfx/linux/fontconfig_util.h"
+ #include "ui/gfx/switches.h"
+@@ -30,7 +31,20 @@
+   // the long delay the user would have seen on first rendering.
+ 
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
+-  if (base::FeatureList::IsEnabled(features::kAsyncFontconfigInitialization)) {
++#if BUILDFLAG(IS_BSD)
++  // Beryllium: a child process is here just before it is confined
++  // (sandbox_freebsd.cc, PreinitializeSandbox). Handed to the thread pool,
++  // fontconfig would read its files after the lockdown, and capability mode
++  // refuses every one of them. So a child reads them here and now, as every
++  // process did in Chromium 156. The browser, which is never confined,
++  // keeps the asynchronous start. "type" is switches::kProcessType.
++  const bool child_process =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("type");
++#else
++  const bool child_process = false;
++#endif
++  if (!child_process &&
++      base::FeatureList::IsEnabled(features::kAsyncFontconfigInitialization)) {
+     // Early initialize FontConfig.
+     InitializeGlobalFontConfigAsync();
+   } else {
