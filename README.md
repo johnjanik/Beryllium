@@ -374,9 +374,10 @@ the browser: Chromium 158 starts fontconfig on a background thread,
 which in a renderer came after the lockdown, so that every file it
 asked for was refused (198 calls in 9 renderers; pages drew with the
 same fonts as without the lockdown). A patch for that is in the tree,
-which builds 0.22.7.24. Five more tests failed in that run because the
-machine did not let `procstat` read processes that day; they say
-nothing about the browser until they are run again. Each item below
+which builds 0.22.7.24. Five more tests failed in that first run because
+the machine did not let `procstat` read processes. Run again the same
+evening with that allowed, all five passed, and the fontconfig test was
+the one failure of the run (41 passed, 1 failed). Each item below
 says what the release does and, apart from it, what the test build of
 16 November showed.
 

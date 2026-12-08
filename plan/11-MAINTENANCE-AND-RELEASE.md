@@ -525,33 +525,52 @@ would have taken it into a commit. The repository ignores it now.
 
 ## 13. The first test runs of 0.22.7.23 (8 December 2026)
 
-The browser suite ran twice on the first build of the update, on the
-build machine (16.0-CURRENT, NVIDIA, KDE Plasma on Wayland).
+The browser suite ran three times on the first build of the update, on
+the build machine (16.0-CURRENT, NVIDIA, KDE Plasma on Wayland).
 
 | Run | Pass | Fail | Skipped |
 |---|---|---|---|
-| Default settings | 35 | 0 | 11 |
-| With the renderer lockdown | 36 | 6 | 4 |
+| Default settings, 19:30 | 35 | 0 | 11 |
+| With the renderer lockdown, 19:34 | 36 | 6 | 4 |
+| With the renderer lockdown and `procstat` allowed to read, 21:24 | 41 | 1 | 4 |
 
 **Default settings: everything that ran passed.** Media, rendering,
 fonts, the privacy group (canvas noise per site, nothing contacted when
 idle, services off in a new profile), the toolbar in ten layouts and
 the stability group behave on Chromium 158 as they did on 156.
 
-**The lockdown run, five of the six failures: the machine.**
+**The first lockdown run, five of the six failures: the machine.**
 `security.bsd.unprivileged_proc_debug` was 0 during the run, so
 `procstat` could not read the renderers' descriptors and `lldb` could
 not attach. The gate counts a renderer it cannot read as a failure when
 the lockdown was asked for, and five tests read descriptors. The
 terminal said so before the first test. The report did not, and the
 walkthrough's step 13 did not say to look. Both do now: the report's
-header has a line for the setting, and step 13 has the check. These
-five tests say nothing about the browser until they run again.
+header has a line for the setting, and step 13 has the check.
+
+Run again with the setting at 1, all five passed. What they read, on
+Chromium 158 for the first time:
+
+- four renderers' descriptors, 20 to 36 each, none outside the policy,
+  and the same for five renderers whose own limits were switched off,
+  so that the browser's cut before sending stands alone;
+- eight renderers holding no directory and no writable file, and their
+  shared memory anonymous with the rights the policy names;
+- one thread in a renderer when `RendererMain` begins and one at the
+  lockdown point, under `lldb`;
+- 180 of the browser's own descriptors, and none of four renderers that
+  had given up being traced.
+
+The lockdown's log in that run: 8 reports, 8 renderers attested by the
+kernel when they connected, 32 to 82 ms from launch to that, no
+descriptor received outside the policy.
 
 **The sixth failure: the browser.** `test_nothing_is_refused_after_the_lockdown`
 found 198 calls that capability mode refused, 22 in each of 9
 renderers: `access` and `fstatat` from libfontconfig, under
-`gfx::InitializeGlobalFontConfigAsync` on a pool thread.
+`gfx::InitializeGlobalFontConfigAsync` on a pool thread. Both lockdown
+runs show the same count and the same eight stacks, and nothing else
+was refused in either.
 
 - FreeBSD's port warms a renderer up before its sandbox:
   `PreinitializeSandbox()` calls `gfx::InitializeFonts()`. In Chromium
