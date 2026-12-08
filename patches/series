@@ -28,6 +28,7 @@ security/beryllium-kernel-check.patch
 security/beryllium-invite-after-lockdown.patch
 security/beryllium-utility-lockdown.patch
 security/beryllium-unconfined-processes.patch
+security/beryllium-fonts-before-lockdown.patch
 privacy/beryllium-services-off-by-default.patch
 privacy/beryllium-noise-hash-whole-token.patch
 privacy/beryllium-noise-snapshot-channel-order.patch

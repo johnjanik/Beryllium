@@ -43,10 +43,15 @@ Capsicum. Beryllium is an independent project; see
 > open web pages you do not trust in 0.20.3.21.** The experimental
 > renderer lockdown ([below](#experimental-renderer-lockdown)) confines
 > that process when switched on; it has not been tried against this
-> exploit and it does not fix the bug. The next release, 0.22.7.23, is
-> based on Chromium 158.0.8127.107, the current Chrome release, which has
-> all of these fixes. Its sources are in this repository since 5 December
-> 2026; it has not been built or tested yet. The dates, the counts and
+> exploit and it does not fix the bug. The next release is based on
+> Chromium 158.0.8127.107, the current Chrome release, which has all of
+> these fixes. Its sources are in this repository since 5 December 2026.
+> A first build, 0.22.7.23, was tested on 8 December: with default
+> settings the whole test suite passes on it. With the experimental
+> lockdown switched on, one test found a start-up step that Chromium 158
+> moved behind the lockdown. The correction is in the tree, which now
+> builds 0.22.7.24; that build is the one to be released, when the suite
+> passes on it both ways. The dates, the counts and
 > the sources are in
 > [SECURITY.md](SECURITY.md#known-vulnerabilities-in-the-latest-release).
 
@@ -360,11 +365,20 @@ Nine patches were written for 0.20.3.22 and built on 16 November 2026
 as a test build, which is not released. All nine compiled. With the
 lockdown on, the whole suite passes on it. Without the lockdown one new
 test fails: a renderer could still gain privileges, an error in one
-patch that is corrected for the next build. That build is 0.22.7.23:
+patch that is corrected for the next build. That build was 0.22.7.23:
 the nine patches and the correction, moved to Helium 0.22.7 on Chromium
-158.0.8127.107 (the security update of 5 December 2026). Each item below
-says what the release does and, apart from it, what that test build
-showed.
+158.0.8127.107 (the security update of 5 December 2026). It was built
+on 7 December and tested on 8 December 2026. Without the lockdown the
+suite passes on it. With the lockdown, one test failed for a reason in
+the browser: Chromium 158 starts fontconfig on a background thread,
+which in a renderer came after the lockdown, so that every file it
+asked for was refused (198 calls in 9 renderers; pages drew with the
+same fonts as without the lockdown). A patch for that is in the tree,
+which builds 0.22.7.24. Five more tests failed in that run because the
+machine did not let `procstat` read processes that day; they say
+nothing about the browser until they are run again. Each item below
+says what the release does and, apart from it, what the test build of
+16 November showed.
 
 1. **What other child processes send a renderer.** In 0.20.3.21 the GPU
    process, the network service and the storage service cut every
@@ -736,12 +750,12 @@ doas poudriere bulk -j 160amd64 -p default -O beryllium -b latest www/beryllium
 Build in a jail of the same FreeBSD major version as the machine that will
 run the package (`160amd64` for 16.0-CURRENT, `151amd64` for 15.1).
 
-Since 5 December 2026 the tree builds 0.22.7.23, on Chromium
-158.0.8127.107 and Helium 0.22.7. The project has not built it yet, so a
-first build may stop at a step nobody has run. The patches were applied
-to the real Chromium 158 source and checked as far as that goes without
-a build; [plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) section 9 says
-what was checked and what only the build can show.
+The tree builds 0.22.7.24, on Chromium 158.0.8127.107 and Helium
+0.22.7. Its predecessor 0.22.7.23, the same sources without one patch,
+was built on 7 December 2026;
+[plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) sections 9 to 13 say what
+the move to Chromium 158 needed and what the first build and its tests
+showed.
 
 ## Why Beryllium exists
 

@@ -19,7 +19,7 @@ spec = importlib.util.spec_from_loader("suite_run", loader)
 suite_run = importlib.util.module_from_spec(spec)
 loader.exec_module(suite_run)
 
-from berytest import capsicum  # noqa: E402
+from berytest import capsicum, runner  # noqa: E402
 
 FEATURE = "BerylliumCapsicumRenderer"
 NODE = "--render-node-override=/dev/dri/renderD128"
@@ -81,6 +81,30 @@ class StartLines(unittest.TestCase):
     def test_no_switch_line_without_switches(self):
         self.assertFalse(any(l.startswith("Browser switches")
                              for l in suite_run.start_lines(options(), None)))
+
+
+class ReportHeader(unittest.TestCase):
+    """The report says at its top when procstat could not read the
+    renderers. The first lockdown run of 0.22.7.23 (8 December 2026)
+    failed five gate tests for that reason alone; the terminal had said
+    so before the first test, the report sent on said it in five
+    tracebacks."""
+
+    def test_says_why_the_gate_fails_when_processes_cannot_be_read(self):
+        line = runner.proc_debug_line("0", lockdown=True)
+        self.assertTrue(line.startswith("0: procstat and lldb cannot read"))
+        self.assertIn("fail for that reason alone", line)
+        self.assertIn("sysctl security.bsd.unprivileged_proc_debug=1", line)
+
+    def test_names_the_setting_without_the_advice_when_nothing_is_a_gate(self):
+        line = runner.proc_debug_line("0", lockdown=False)
+        self.assertEqual(line, "0: procstat and lldb cannot read this user's processes")
+
+    def test_says_one_and_no_more_when_processes_can_be_read(self):
+        self.assertEqual(runner.proc_debug_line("1", lockdown=True), "1")
+
+    def test_says_nothing_on_a_machine_without_the_setting(self):
+        self.assertEqual(runner.proc_debug_line(None, lockdown=True), "")
 
 
 if __name__ == "__main__":

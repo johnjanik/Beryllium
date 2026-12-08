@@ -21,10 +21,10 @@ project Beryllium builds on, they move their patches to the new version:
 | Chromium | The browser, with the security fixes | a source archive the port downloads; the version is in `helium/chromium_version.txt` | Google |
 | FreeBSD's patches | 1,680 patches that make Chromium build and run on FreeBSD | `freebsd/ports/www/beryllium/files/patch-*`, copied from FreeBSD's `www/chromium` port | FreeBSD's port maintainers |
 | Helium's series | 429 patches and 305 source files: privacy, interface, no Google services | the `helium` submodule, pinned to a release tag | Helium |
-| Beryllium's series | 31 patches: FreeBSD fixes, the sandbox work, names, privacy defaults | `patches/` | you |
+| Beryllium's series | 32 patches: FreeBSD fixes, the sandbox work, names, privacy defaults | `patches/` | you |
 
-(The counts are those of Helium 0.22.7 and FreeBSD's port of 5 December
-2026.) ungoogled-chromium has no row because Beryllium takes nothing
+(The counts are those of Helium 0.22.7, FreeBSD's port of 5 December
+2026 and Beryllium 0.22.7.24.) ungoogled-chromium has no row because Beryllium takes nothing
 from it directly. Its patches arrive inside Helium: 83 of the 429 patches in
 Helium 0.22.7's series lie in `helium/patches/ungoogled-chromium/`, and
 Helium keeps them working. An ungoogled-chromium release tells you two
@@ -670,9 +670,30 @@ Then, as your normal user in your desktop session:
 freebsd/tests/browser/run
 ```
 
+The lockdown run reads the renderers' descriptors with `procstat`, and
+the system lets a user do that to their own processes only while one
+setting is 1. Look first:
+
+```sh
+sysctl security.bsd.unprivileged_proc_debug
+```
+
+If it prints 0, set it for the run, and back afterwards if 0 is how you
+keep the machine:
+
+```sh
+doas sysctl security.bsd.unprivileged_proc_debug=1
+```
+
 ```sh
 freebsd/tests/browser/run --lockdown
 ```
+
+Check: each run ends with a line of counts that has no `FAIL` and no
+`ERROR` in it. With the setting at 0 the lockdown run fails five or six
+tests for that reason alone; the report's header then has a line
+`unprivileged_proc_debug: 0` that says so. The first lockdown run of
+0.22.7.23 went that way.
 
 After a large update also run the canvas noise battery
 (`freebsd/privacy/noise-hash/README.md`) and the repeated lockdown runs
@@ -714,7 +735,7 @@ When the suite passes:
    part D, is this step in full, with a rehearsal first.
 
    ```sh
-   freebsd/tools/publish-release --key ~/.ssh/beryllium-release-token1 v0.22.7.23 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
+   freebsd/tools/publish-release --key ~/.ssh/beryllium-release-token1 v0.22.7.24 /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
    ```
 
 6. Write into the release notes and into `plan/11` how many days passed
@@ -791,6 +812,8 @@ Both parts are removed in step 13.
 | `sync-port` keeps listing a refresh | A refresh you wrote names the wrong `Original sha256:` | `sha256 helium/patches/THE/PATCH` and correct the line |
 | `makesum` fails to fetch a crate or an archive | The `Makefile` names something the new versions no longer have | Step 4: compare with FreeBSD's `Makefile` and `Makefile.crates` |
 | A check in step 9 fails and its message makes no sense | The tool itself may not understand something new in Helium's layout (this happened once: Helium 0.22.7 moved its own files out of patches) | Read the tool's first comment block in `freebsd/tools/`. Each says what it reads |
+| The lockdown run fails several tests with `procstat could not read renderer descriptors` | `security.bsd.unprivileged_proc_debug` is 0 on the machine. Nothing about the browser | Step 13: set it to 1 for the run and run it again |
+| `test_nothing_is_refused_after_the_lockdown` fails after a move to a new Chromium | Something a renderer reads from the system now happens after the lockdown. The report gives the call and the stack that made it. With Chromium 158 it was fontconfig's start, moved to a background thread | Find what starts it and have it happen before the lockdown, in a patch of its own (`patches/security/beryllium-fonts-before-lockdown.patch` is the model). It needs a new build |
 | `pkg add` says `Missing shlib NAME required by beryllium` | A dependency is installed in an older version than the build used. `pkg add` does not update a dependency that is present | Build guide, step 11: install the copy of that dependency that lies beside the package |
 | You want to give up on this update for now | Nothing outside your branch has changed | `git checkout main`. The branch can wait |
 

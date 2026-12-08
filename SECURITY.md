@@ -81,11 +81,14 @@ which Google published on 29 October 2026.
 - 0.20.3.21 will not be patched. As the table above says, the fix ships
   as a new release.
 
-**The update.** The next release, 0.22.7.23, is based on Helium 0.22.7
-and Chromium 158.0.8127.107, the current Chrome stable release, which
-has every fix named above. Its sources are in this repository since 5
-December 2026. It has not been built or tested yet. It is released when
-it builds and the test suite passes on it; the README will name it.
+**The update.** The next release is based on Helium 0.22.7 and Chromium
+158.0.8127.107, the current Chrome stable release, which has every fix
+named above. Its sources are in this repository since 5 December 2026.
+A first build, 0.22.7.23, was made on 7 December and tested on 8
+December: the test suite passes on it with default settings, and with
+the experimental lockdown on one test found a fault that is corrected
+in the tree. The tree now builds 0.22.7.24. It is released when the
+test suite passes on it both ways; the README will name it.
 
 **How late this is.** The fix for the exploited bug was public on 9
 November, and Helium had it on 10 November (0.21.2). Beryllium released
