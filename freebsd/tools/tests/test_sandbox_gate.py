@@ -27,6 +27,12 @@ spec = importlib.util.spec_from_file_location(
 sandbox = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sandbox)
 
+sys.path.insert(0, HERE)
+import machine  # noqa: E402
+
+# The machine's own installed Beryllium is not asked which build this is.
+setUpModule, tearDownModule = machine.no_installed_build(sandbox.capsicum)
+
 LOCKDOWN = ["--enable-features=BerylliumCapsicumRenderer"]
 RIGHTS_OK = {"10": {"type": "h", "rights": ["rd", "wr", "se", "mm", "fs", "fc"], "name": ""}}
 

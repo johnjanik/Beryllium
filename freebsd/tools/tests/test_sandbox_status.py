@@ -31,6 +31,12 @@ sandbox = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sandbox)
 capsicum = sandbox.capsicum
 
+import machine  # noqa: E402
+
+# A test names the build it is about with build(...); the machine's own
+# installed Beryllium is not asked.
+setUpModule, tearDownModule = machine.no_installed_build(capsicum)
+
 LOCKDOWN = ["--enable-features=BerylliumCapsicumRenderer"]
 
 

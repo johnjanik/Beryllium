@@ -311,8 +311,11 @@ Check: it ends with `OK`.
 ### Step C3: commit, push, merge
 
 ```sh
-git add -A && git commit -m "Release keys: accept the first hardware token"
+git add -u && git commit -m "Release keys: accept the first hardware token"
 ```
+
+(`-u` takes the files that changed and nothing new. This step makes no
+new file.)
 
 Push the branch, open a pull request, and merge when CI passes. From
 the merge on, a copy of `install.sh` fetched from the main branch
@@ -427,8 +430,9 @@ Check: it prints `withdrawing ED25519 key SHA256:WqmnUvCQ...` and
 `Build machine key`. Then `freebsd/tools/release-key list` shows the
 key under `Withdrawn:` and the token alone under `Accepted:`.
 
-Run the tests as in step C2, commit, push, merge. Then delete the key
-file from the build machine and from any copy you made of it:
+Run the tests as in step C2, commit with `git add -u` as in step C3,
+push, merge. Then delete the key file from the build machine and from
+any copy you made of it:
 
 ```sh
 rm ~/.ssh/beryllium-release ~/.ssh/beryllium-release.pub
@@ -539,5 +543,20 @@ So that you know how much to trust each part of this page.
   release so far was signed. The PIN rules in step B2 are those of the
   FIDO2 standard; `fido2-token -I` shows your token's own numbers.
 
-The first time through is this page's first real test. Where a step
-did not go as written, correct the page in the same pull request.
+- **8 December 2026, the first time through, on the build machine:**
+  steps C1 and C2 with a real token's key. `release-key add` changed
+  the seven files step C2 lists. The unit tests then failed 18 times,
+  and none of the 18 was about the key. Four were this page's own
+  tests: they added a stand-in key under the name step C1 gives the
+  real one, to a copy of the repository's list that now held it. The
+  other fourteen were older tests that had only ever run on CI's
+  machine and took their answers from the machine they ran on: the
+  installed Beryllium's version, a ports tree in `/usr/ports`, a cache
+  directory that was already there, and how FreeBSD's terminals drop
+  unread output. All were corrected the same day, and CI now runs the
+  first kind against a stand-in for an installed build
+  (`freebsd/tools/tests/test_machine.py`). `git status` also showed the
+  port's `work` directory, which the repository now ignores.
+
+Where a step does not go as written, correct the page in the same pull
+request.
