@@ -2,3 +2,7 @@
 freebsd/tests/capsicum-standalone/cap-oracle
 __pycache__/
 *.pyc
+# The ports framework's work directory, made when make is run in the port
+# itself (makesum, for one). Never part of the repository.
+freebsd/ports/www/beryllium/work/
+freebsd/ports/www/beryllium/work-*/

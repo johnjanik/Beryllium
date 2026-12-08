@@ -487,3 +487,36 @@ checked against them.
 Not done: a check in `publish-release` that refuses a package whose
 libraries the servers do not offer. It would turn step 13's new check
 into a rule, and it wants a run on FreeBSD first.
+
+## 12. The unit tests on the build machine (8 December 2026)
+
+`freebsd/tools/tests` had run on CI's Linux machine at every push and
+never on the build machine. Both walkthroughs tell the maintainer to run
+it there (UPDATING.md step 9, SIGNING.md step C2). The first such run,
+with the first hardware token's key just added, failed 18 times of 725.
+The key was not at fault in any of them.
+
+| Failures | Cause | Correction |
+|---|---|---|
+| 10 | The suite's gates ask `pkg` which Beryllium is installed, to know what its log must hold. The unit tests hand those gates made-up logs for older builds. With 0.22.7.23 installed they were judged by the newest rules | `tests/machine.py`: a test module that runs the gates has the version answered as unknown unless a test names a build. `test_machine.py` runs those modules in CI with a stand-in `pkg` that reports a newer build |
+| 4 | The new tests for `release-key` added a stand-in key to a copy of the repository's own key list, under the name the walkthrough gives the real token. Once the real one was there, the name was taken | The copy gets a key list of the test's own. The same tests would have failed again on the day the key file is withdrawn |
+| 3 | `install.sh --build` looks at the machine for a ports tree and for the compiler cache's directory, and uses what it finds. The tests expected a machine with neither | The tests give Poudriere a place of their own for the cache, expect the machine's ports tree where there is one, and one test is skipped on a machine that has the cache directory |
+| 1 | The stand-in for `lldb` wrote its last output to the terminal and closed it in one step, in the reader's own thread. FreeBSD waits one second for a closing terminal's output to be read and then discards it; Linux keeps it | The stand-in ends one poll after its last output, as a process does |
+
+Three of the four causes were reproduced on Linux by imitating the
+machine (a `pkg` that reports 0.22.7.23, `/usr/ports/Mk/bsd.port.mk`,
+the cache directory, the token's key added): 17 of the 18 failed there
+before the corrections and none after, also with the key file
+withdrawn. The terminal's behaviour cannot be imitated on Linux; that
+correction rests on reading what FreeBSD's close does, and the next run
+on the build machine is its test.
+
+What this says about the suite: a test that passes on CI has been shown
+to pass on a machine with no Beryllium, no ports tree and no Poudriere.
+The build machine has all three, and it is the only place where the
+walkthroughs' checks are run by a person waiting for `OK`.
+
+The same run showed `freebsd/ports/www/beryllium/work/` as an untracked
+directory: the ports framework's work directory, left by running `make`
+in the port itself. `git add -A`, which UPDATING.md's step 11 uses,
+would have taken it into a commit. The repository ignores it now.

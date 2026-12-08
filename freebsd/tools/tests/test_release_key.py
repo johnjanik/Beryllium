@@ -372,7 +372,12 @@ except ImportError:   # run from another directory
 class InstallerTests(Harness if Harness is not None else unittest.TestCase):
     """The repository's own install.sh, after release-key has added a
     token's key to a copy of the repository, and a release signed with
-    that token."""
+    that token.
+
+    The copy has the repository's installer and documents and a key list
+    of the test's own. With the repository's list these tests failed on
+    the day the first real token was added to it (8 December 2026): the
+    key they add had the name the walkthrough gives the real one."""
 
     def setUp(self):
         super().setUp()
@@ -384,9 +389,14 @@ class InstallerTests(Harness if Harness is not None else unittest.TestCase):
             dest = os.path.join(self.copy, *name.split("/"))
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             shutil.copy(os.path.join(REPO, *name.split("/")), dest)
+        with open(os.path.join(self.copy, "freebsd", "release-keys", "allowed_signers"), "w") as f:
+            f.write(f"# A key file\n# {FILE_FP}\n{FILE_LINE}\n")
+        with open(os.path.join(self.copy, "freebsd", "release-keys", "revoked_keys"), "w") as f:
+            f.write("# none\n")
         patcher = mock.patch.object(self.tool, "REPO", self.copy)
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.assertEqual(self.tool_run("sync"), 0)
         self.token = SoftToken(self.tmp)
         self.installer = os.path.join(self.copy, "install.sh")
 
@@ -412,8 +422,7 @@ class InstallerTests(Harness if Harness is not None else unittest.TestCase):
         self.assertIn("does not verify against Beryllium's\nrelease keys", r.stderr)
         self.assertNotIn("pkg add", r.stdout)
 
-        self.assertEqual(self.tool_run("add", "--name", "YubiKey 5C NFC, token 1",
-                                       self.token.pub), 0)
+        self.assertEqual(self.tool_run("add", "--name", "Stand-in token", self.token.pub), 0)
         r = self.install()
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('Signature verified: Good "beryllium-release" signature for '
@@ -422,8 +431,7 @@ class InstallerTests(Harness if Harness is not None else unittest.TestCase):
         self.assertRegex(r.stdout, r"\+ doas pkg add \S+/beryllium-FreeBSD-16-amd64\.pkg\n")
 
     def test_another_token_and_a_changed_manifest_are_refused(self):
-        self.assertEqual(self.tool_run("add", "--name", "YubiKey 5C NFC, token 1",
-                                       self.token.pub), 0)
+        self.assertEqual(self.tool_run("add", "--name", "Stand-in token", self.token.pub), 0)
         self.release_signed_by(SoftToken(self.tmp, "thief"))
         self.assertNotEqual(self.install().returncode, 0)
         self.release_signed_by(self.token)
@@ -435,8 +443,7 @@ class InstallerTests(Harness if Harness is not None else unittest.TestCase):
 
     def test_a_withdrawn_token_signs_nothing_that_installs(self):
         spare = SoftToken(self.tmp, "spare")
-        for name, token in (("YubiKey 5C NFC, token 1", self.token),
-                            ("YubiKey 5C NFC, token 2", spare)):
+        for name, token in (("Stand-in token", self.token), ("Stand-in spare", spare)):
             self.assertEqual(self.tool_run("add", "--name", name, token.pub), 0)
         self.release_signed_by(self.token)
         self.assertEqual(self.install().returncode, 0)
@@ -448,10 +455,9 @@ class InstallerTests(Harness if Harness is not None else unittest.TestCase):
         self.assertEqual(self.install().returncode, 0)
 
     def test_the_key_file_is_refused_from_the_commit_that_withdraws_it(self):
-        # The real key file's line stays in the copy until it is withdrawn;
-        # a release it signed cannot be made here, so the list is the test.
-        self.assertEqual(self.tool_run("add", "--name", "YubiKey 5C NFC, token 1",
-                                       self.token.pub), 0)
+        # A release the key file signed cannot be made here (its private
+        # half is not here), so the list is the test.
+        self.assertEqual(self.tool_run("add", "--name", "Stand-in token", self.token.pub), 0)
         self.assertEqual(self.tool_run("withdraw", FILE_FP), 0)
         with open(self.installer) as f:
             text = f.read()

@@ -185,7 +185,14 @@ class Commands(unittest.TestCase):
 
 class FakeLldb:
     """Stands in for the lldb process: writes its output to the terminal it
-    is given in two parts, the second only once it has been "signalled"."""
+    is given in two parts, the second only once it has been "signalled".
+
+    It ends one poll after its last output, so that the reader has taken
+    it. When the last writer closes a terminal, FreeBSD waits one second
+    for what was written to be read and then throws it away. This object
+    lives in the reader's own thread, so nothing was read in that second:
+    writing and closing in one step lost the second part there (8
+    December 2026) and not on Linux, which keeps it."""
 
     def __init__(self, cmd, stdout, **kwargs):
         self.cmd, self.fd = cmd, os.dup(stdout)
@@ -193,15 +200,18 @@ class FakeLldb:
                                              "'beryllium', stop reason = breakpoint", 1)
         os.write(self.fd, self.first.encode())
         self.signalled = False
+        self.said_all = False
         self.done = False
 
     def poll(self):
-        if self.signalled and not self.done:
+        if self.signalled and not self.said_all:
             os.write(self.fd, ("Process 1818 stopped\n* thread #1, name = 'beryllium', "
                                "stop reason = breakpoint" + self.second).encode())
+            self.said_all = True
+            return None
+        if self.said_all and not self.done:
             os.close(self.fd)
             self.done = True
-            return None
         return 0 if self.done else None
 
     def kill(self):

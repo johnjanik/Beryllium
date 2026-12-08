@@ -24,6 +24,12 @@ from test_sandbox_status import (LOCKDOWN, LOG, build, capsicum, gate_case,  # n
 
 from berytest.browser import merge_feature_switches  # noqa: E402
 
+import machine  # noqa: E402
+
+# A test names the build it is about with build(...); the machine's own
+# installed Beryllium is not asked.
+setUpModule, tearDownModule = machine.no_installed_build(capsicum)
+
 TRACEABLE = "no-new-privileges,no-core,no-fork,traceable"
 UNTRACEABLE = "no-new-privileges,no-core,no-fork,untraceable"
 
