@@ -508,8 +508,10 @@ machine (a `pkg` that reports 0.22.7.23, `/usr/ports/Mk/bsd.port.mk`,
 the cache directory, the token's key added): 17 of the 18 failed there
 before the corrections and none after, also with the key file
 withdrawn. The terminal's behaviour cannot be imitated on Linux; that
-correction rests on reading what FreeBSD's close does, and the next run
-on the build machine is its test.
+correction rested on reading what FreeBSD's close does. The next run on
+the build machine, the same day, was its test: 728 tests, all passing,
+38 skipped (35 of them the patch tools' tests, which need GNU patch,
+not installed there yet).
 
 What this says about the suite: a test that passes on CI has been shown
 to pass on a machine with no Beryllium, no ports tree and no Poudriere.
