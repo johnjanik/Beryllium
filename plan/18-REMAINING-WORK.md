@@ -1143,6 +1143,16 @@ refuses to sign without its PIN because the key is made with
 `verify-required`. What is not tried: every step with the YubiKey
 itself, and every step on FreeBSD.
 
+**8 December 2026: the first token's key is on the main branch.** The
+owner made the key and added it with `release-key add`:
+`SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`, of the token's
+type, accepted from 7 December 2026 beside the key file. The first run
+of the unit tests on the build machine found 18 failures that were the
+tests' and not the key's (plan/11 section 12); after their correction
+the run passed there. Still to do: sign a release with the token
+(SIGNING.md part D) before 1 January 2027, then withdraw the key file
+(part E).
+
 **Transition.** From the first signed release, `latest` requires a
 signature. An older tag installs only with `--release TAG
 --allow-unsigned`, which says what it is doing. If `ssh-keygen` is

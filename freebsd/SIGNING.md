@@ -5,8 +5,9 @@ written on 7 December 2026, the day the first token arrived. It replaces
 the four lines that stood under "When the hardware tokens arrive" in
 [release-keys/README.md](release-keys/README.md).
 
-Nothing on this page has been done with a real token yet. How far each
-part was tried is said at the end, under
+Parts A to C were done with the first token on 8 December 2026, and
+its key is on the main branch. Parts D to F have not been done with a
+real token yet. How far each part was tried is said at the end, under
 [What was run, and where](#what-was-run-and-where). Read that once.
 
 ## 1. What changes
@@ -557,6 +558,16 @@ So that you know how much to trust each part of this page.
   first kind against a stand-in for an installed build
   (`freebsd/tools/tests/test_machine.py`). `git status` also showed the
   port's `work` directory, which the repository now ignores.
+- **The same day, after the corrections:** the tests passed on the
+  build machine (728 run, 38 skipped, 35 of those because GNU patch is
+  not installed there, which only the patch tools of
+  [UPDATING.md](UPDATING.md) need). The key was committed and merged.
+  The main branch accepts the token's key,
+  `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`, from 7 December
+  2026, and `release-key list` finds every copy in agreement. That the
+  key is of the token's type, made for `ssh:`, is what the tool checked
+  when it took it. Whether each step of parts A and B went exactly as
+  written is not recorded here.
 
 Where a step does not go as written, correct the page in the same pull
 request.
