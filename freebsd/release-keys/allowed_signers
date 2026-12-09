@@ -8,3 +8,7 @@
 # YubiKey 5C NFC, token 1
 # SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8
 release@beryllium namespaces="beryllium-release",valid-after="20261207" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIDUbYfVLY7LUwq5R0Pv9kTqBXt80HFtm+GwA+mUm8+30AAAABHNzaDo=
+
+# YubiKey 5C NFC, token 2
+# SHA256:9zkU3B7YoVUfovVInqwiTDmBSBGvAsPewIU6C5ZYjds
+release@beryllium namespaces="beryllium-release",valid-after="20261208" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEBiyl3cz4anAA75VEpVl3Fy7boTLlBK0cMl4ouqZTi5AAAABHNzaDo=

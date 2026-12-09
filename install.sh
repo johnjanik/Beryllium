@@ -70,6 +70,7 @@ LAST_UNSIGNED_SHA256_16="0094119e7283cec3f8ff8a3388a615c4debc04738d513b63f8bc0f7
 allowed_signers() {
 	cat <<'EOF'
 release@beryllium namespaces="beryllium-release",valid-after="20261207" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIDUbYfVLY7LUwq5R0Pv9kTqBXt80HFtm+GwA+mUm8+30AAAABHNzaDo=
+release@beryllium namespaces="beryllium-release",valid-after="20261208" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIEBiyl3cz4anAA75VEpVl3Fy7boTLlBK0cMl4ouqZTi5AAAABHNzaDo=
 EOF
 }
 
