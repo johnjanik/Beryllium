@@ -38,7 +38,7 @@ earlier release, install this one
 It is the one release to install, and the one the installer takes. The
 releases up to 0.20.3.19 are no longer on GitHub; the key that signed them was withdrawn on
 9 December 2026, and the installer refuses them ([Install](#install)).
-The notes on the older releases have been removed as they are not signed with hardware encryption keys. 
+The notes on the older releases have been removed as these releases were not signed with hardware encryption keys. 
 
 - **Packages:** FreeBSD 16.0-CURRENT, amd64. Other FreeBSD versions: build from source (below).
 - **Checked on:** FreeBSD 16.0-CURRENT, NVIDIA GeForce RTX 5090 Laptop GPU (driver 595.99.02), KDE Plasma on Wayland. On the package of 0.22.7.24 the test suite passes in two runs, one without the renderer lockdown and one with it (9 December 2026): 35 tests passed in the first and 42 in the second, and none failed. In the run without the lockdown, two tests that read the renderers' descriptors did not run, because the machine was not letting `procstat` read processes at the time; both passed in the lockdown run. YouTube was not part of these runs (see [Known issues](#known-issues)).
