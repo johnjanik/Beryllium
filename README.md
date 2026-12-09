@@ -57,6 +57,14 @@ A security update, and the sandbox patches written since 0.20.3.21.
   30 days when this release had it. What went wrong, and what changed
   because of it, is in
   [plan/11](plan/11-MAINTENANCE-AND-RELEASE.md), section 9.
+- **Not in this release: Chrome 159.** Google made Chrome
+  159.0.8154.58 its stable release on 8 December 2026, the day before
+  this release was tested. Its notes list 273 security fixes, 6 of
+  them rated Critical, and say of none that it is being used in
+  attacks; CISA's catalogue had no new Chromium entry on that day
+  either. This release does not have those fixes. The next update
+  follows Helium 0.23.0, which is built on Chrome 159, and it waits
+  for FreeBSD's Chromium port, which was still on 158 on 9 December.
 - **Helium 0.22.7 in place of 0.20.3.** Helium's own changes between
   the two come with it; its
   [releases page](https://github.com/imputnet/helium/releases) lists

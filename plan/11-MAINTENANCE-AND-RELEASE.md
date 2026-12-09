@@ -599,9 +599,11 @@ what the gate is for, and it is one more reason that the lockdown run
 is part of step 13 and not an extra.
 
 Also seen that day: Helium tagged 0.23.0 on 7 December, on Chromium
-159.0.8154.58. Chrome's stable channel was still at 158.0.8127.107 on
-8 December, so there was nothing newer to ship; the next move is a new
-major.
+159.0.8154.58. Asked on 8 December, Chrome's version history still
+gave 158.0.8127.107 as the newest stable version for Linux, and this
+section first said that there was nothing newer to ship. That was out
+of date within hours: Chrome's release blog announced 159 as stable
+the same day (section 14).
 
 ## 14. 0.22.7.24 built and tested (9 December 2026)
 
@@ -652,6 +654,24 @@ Chromium 158 took one, the first build and its install two, and the
 lockdown fault and its second build two. The next update has the
 procedure of section 10 to follow, which this one did not have when it
 began.
+
+**Chrome 159 became stable the day before.** Chrome's release blog,
+8 December 2026: "Stable Channel Update for Desktop", 159.0.8154.58
+for Linux, 273 security fixes (6 Critical, 100 High, 100 Medium, 67
+Low, counted from the post), no statement that any is exploited; and
+an Extended Stable update, 156.0.8078.149, with 25. CISA's catalogue
+of 8 December lists no Chromium entry newer than CVE-2026-125350. So
+0.22.7.24 closes the gap that the notice of 5 December was about, and
+is one Chrome security release behind on the day it is tested. The
+README's notes for the release and SECURITY.md say so.
+
+Where the next update stands by the table in UPDATING.md: Helium has a
+tag on Chrome 159 (0.23.0, 7 December). FreeBSD's `www/chromium` was
+at 158.0.8127.36_3 on 9 December, a major version behind Helium, so
+there is no patch set to import yet. That is the case "FreeBSD's port
+is a whole major behind": watch the port, and move the day it reaches
+159. No notice is due under SECURITY.md's rule, which is about bugs
+used in attacks.
 
 **One fault in the procedure itself,** found while preparing the
 release: step 13 changed the README and removed the security notice

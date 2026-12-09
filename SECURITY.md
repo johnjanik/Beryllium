@@ -28,9 +28,16 @@ source on other FreeBSD versions is supported on a best-effort basis.
 When the latest release is known to lack the fix for a bug that is being
 used in attacks, the README and a section here, "Known vulnerabilities
 in the latest release", say so, from the day it is known until a
-release has the fix. There is no such section now: nothing of that kind
-is known about the latest release, 0.22.7.24, as of 9 December 2026.
-The notices of the past are kept below.
+release has the fix. There is no such section now: as of 9 December
+2026 no bug that is being used in attacks is known to be unfixed in the
+latest release, 0.22.7.24. That release is not level with Chrome,
+though. Chrome 159.0.8154.58 became Chrome's stable release on 8
+December 2026 with 273 security fixes, 6 of them rated Critical, which
+0.22.7.24 does not have; Google's notes say of none that it is being
+used in attacks, and CISA's catalogue listed no new Chromium entry that
+day. The next update follows Helium 0.23.0, which is built on Chrome
+159, once FreeBSD's Chromium port has reached 159. The notices of the
+past are kept below.
 
 ## Past notices
 
