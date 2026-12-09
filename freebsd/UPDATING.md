@@ -726,7 +726,8 @@ When the suite passes:
    ```
 
    Check: the first list has thousands of lines (11,182 on 9 December
-   2026) and the second has dozens. An empty list would make the next
+   2026) and the second has dozens (65 for 0.22.7.24, 8 of them
+   libraries of the base system). An empty list would make the next
    command print nothing whatever the servers have.
 
    ```sh
@@ -888,7 +889,11 @@ So that you know how much to trust each part of this page.
   `make`, `fetch`, `pkg` or `poudriere`, the `tar` commands as FreeBSD's
   `tar` runs them, and the patch tools on FreeBSD itself. The `pkg`
   commands of step 13 were written from pkg's manual pages and source
-  (version 2.8.0) after the first install of 0.22.7.23 failed. The `make` and
+  (version 2.8.0) after the first install of 0.22.7.23 failed. The
+  maintainer ran the library check for 0.22.7.24 on 9 December 2026:
+  11,182 libraries offered, nothing missing. The same answer came from
+  FreeBSD's public catalogue read on Linux: 57 of the package's 65
+  libraries are provided by packages and 8 by the base system. The `make` and
   `poudriere` commands are those of the build guide. The first update
   you do with this page is its first real test. Where a step did not
   go as written, correct the page in the same pull request.

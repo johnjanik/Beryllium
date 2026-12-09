@@ -5,9 +5,10 @@ written on 7 December 2026, the day the first token arrived. It replaces
 the four lines that stood under "When the hardware tokens arrive" in
 [release-keys/README.md](release-keys/README.md).
 
-Parts A to C were done with the first token on 8 December 2026, and
-its key is on the main branch. Parts D to F have not been done with a
-real token yet. How far each part was tried is said at the end, under
+Parts A to D were done with the first token: its key is on the main
+branch since 8 December 2026, and 0.22.7.24 was signed with it and
+published on 9 December. Parts E and F have not been done. How far
+each part was tried is said at the end, under
 [What was run, and where](#what-was-run-and-where). Read that once.
 
 ## 1. What changes
@@ -570,6 +571,14 @@ So that you know how much to trust each part of this page.
   key is of the token's type, made for `ssh:`, is what the tool checked
   when it took it. Whether each step of parts A and B went exactly as
   written is not recorded here.
+
+- **9 December 2026, part D:** 0.22.7.24 was signed with the token and
+  published. As GitHub serves it, `ssh-keygen` reports a good signature
+  with the ED25519-SK key `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`,
+  with `flags = 0x05` (touched, PIN given), and the repository's
+  installer accepts the release. Whether the rehearsal of step D2 was
+  made, and whether any step differed from the page, is not recorded
+  here.
 
 Where a step does not go as written, correct the page in the same pull
 request.

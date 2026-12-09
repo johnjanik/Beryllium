@@ -21,16 +21,19 @@ All sign under the name `release@beryllium`.
 <!-- release-keys: end -->
 
 Hardware tokens (YubiKey 5C NFC) replace the key file. The first
-arrived on 7 December 2026; [SIGNING.md](../SIGNING.md) is the
-walkthrough for putting a token to use.
+arrived on 7 December 2026 and signed its first release, 0.22.7.24, on
+9 December; [SIGNING.md](../SIGNING.md) is the walkthrough for putting
+a token to use.
 
 The key file was the first stage. It protects a release against someone
 who gets at the GitHub account, or a token for it, and nothing else. It
 does not protect against code running as the maintainer on the build
 machine, which can read the file. That is why it stops being accepted on
-1 January 2027 without anyone having to remove it: **a release signed
-with a hardware token has to be out before that day, or the installer
-will refuse the latest release from then on.**
+1 January 2027 without anyone having to remove it. A release signed
+with a hardware token had to be out before that day, or the installer
+would have refused the latest release from then on; 0.22.7.24 is that
+release. **From 1 January 2027 the installer refuses the releases the
+key file signed, 0.20.3.19 to 0.20.3.21.**
 
 A token's key cannot be read off the token. Each signature needs the
 token, its PIN, which the token itself checks, and a touch.

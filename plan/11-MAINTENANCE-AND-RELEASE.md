@@ -677,3 +677,50 @@ used in attacks.
 release: step 13 changed the README and removed the security notice
 before it checked that FreeBSD's package servers offer the libraries
 the package needs. The check comes first now.
+
+## 15. 0.22.7.24 published (9 December 2026)
+
+Published on 9 December 2026 at 08:26 UTC from commit `94a5c54`, with
+the package tested that day. It is the fourth signed release and the
+first signed with a hardware token.
+
+**Before publishing, the check for other people** (UPDATING.md step
+13): the maintainer's machine listed 11,182 libraries offered by
+FreeBSD's package servers, and the comparison with the package's own
+list printed nothing. Printing nothing is also what an empty list would
+give, and the step did not look; it counts both lists now. The answer
+was confirmed afterwards from FreeBSD's public catalogue for
+16.0-CURRENT (dated 7 December 2026, 38,696 packages, the same 11,182
+libraries): of the 65 libraries the package's manifest names, 57 are
+provided by packages, `libsndio.so.9.0` by sndio 1.11.0 among them, and
+8 belong to the base system.
+
+**The release as GitHub serves it,** checked the same day on Linux:
+
+- `ssh-keygen -Y verify` against the repository's list: a good
+  signature with the ED25519-SK key `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`,
+  the first token's, with `flags = 0x05`: touched, PIN given;
+- the package's SHA-256 is the one the signed file lists
+  (`cc2f066d...760c9ab9`), and so is the build manifest's;
+- the build manifest inside the package is the published one, and
+  `check-provenance` finds it built from the release commit: 32
+  patches, Chromium 158.0.8127.107, Helium `9182fe6c`, no compiler
+  cache;
+- the package's own manifest says beryllium 0.22.7.24 for
+  FreeBSD:16:amd64;
+- the repository's `install.sh`, with stand-ins for `pkg` and `fetch`,
+  accepts the release; refuses it when a newer version is installed;
+  refuses it when another tag was asked for; refuses the package with
+  one bit changed; and refuses the signed file with its version
+  changed.
+
+So SIGNING.md's part D has been done once with a real token, and the
+project met the date it had set itself: a release signed with a token
+before the key file stops being accepted on 1 January 2027. Parts E
+(withdraw the key file) and F (the second token) are open.
+
+**Open after this release:** Chrome 159 (section 14); the key file's
+withdrawal; the runs that were not made on this build (the noise
+battery, the survey, the repeated lockdown runs, YouTube); and the
+check in `publish-release` that would make step 13's library check a
+rule, which has now been seen to work on FreeBSD by hand.

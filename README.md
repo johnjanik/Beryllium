@@ -141,6 +141,27 @@ In the repository since 0.20.3.21, and not part of the package:
   accepts ([freebsd/release-keys](freebsd/release-keys/README.md)).
   Each release's notes name the key that signed it.
 
+It is the fourth signed release, and the first signed with a hardware
+token: the key cannot be copied off the token, and each signature needs
+the token, its PIN and a touch. Checked as GitHub serves it, the day it
+was published (9 December 2026):
+
+- the signature verifies against
+  [freebsd/release-keys](freebsd/release-keys/README.md) with the
+  token's key, `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`, and
+  carries the token's own record that it was touched and its PIN given;
+- the package has the SHA-256 the signed file lists;
+- its build manifest, which is the same file inside the package and
+  beside it, lists 32 patches with the digests of this repository's at
+  the commit the release names, and no compiler cache;
+- `install.sh` accepts the release, and refuses it as a downgrade,
+  under another tag, with one bit of the package changed, and with the
+  signed file changed (off FreeBSD, with stand-ins for `pkg` and
+  `fetch`, as for the earlier releases);
+- every one of the 65 libraries the package needs is either in the
+  base system (8) or provided by a package in FreeBSD's catalogue for
+  16.0-CURRENT of 7 December 2026 (57), sndio 1.11.0 among them.
+
 ### New in 0.20.3.21 (since 0.20.3.20)
 
 Five patches, all in the sandbox work. Without the lockdown switched on,
@@ -230,9 +251,9 @@ stand-ins for `pkg` and `fetch`. On the build machine the release tool
 runs the installer's checks on the files before it uploads them, and
 publishes nothing that fails.
 
-The signing key is for now a file on the build machine. It stops being
-accepted on 1 January 2027; two hardware tokens are to replace it before
-then (see [Still to finish](#still-to-finish)).
+The signing key was then a file on the build machine. That key stops
+being accepted on 1 January 2027; from 0.22.7.24 releases are signed
+with a hardware token (see [Still to finish](#still-to-finish)).
 
 ### New in 0.20.3.18 (since 0.20.3.17)
 
@@ -555,12 +576,13 @@ measured again on 0.22.7.24, it says so.
 5. **Signed releases.** In place from 0.20.3.19 (12 November 2026): the
    release tool signs and refuses to publish unsigned, `install.sh`
    verifies before it installs, and the first signed release verifies as
-   GitHub serves it. The first hardware token's key is accepted
-   beside the key file since 7 December 2026; the key file stops being
-   accepted on 1 January 2027. Still to do: withdraw the key file once
-   a release signed with the token is out, add the second token, and
-   publish the fingerprints somewhere this repository's credentials do
-   not reach. After that, a signed
+   GitHub serves it. 0.22.7.24 (9 December 2026) is the first release
+   signed with a hardware token; the token's key is accepted beside the
+   key file since 7 December. The key file stops being accepted on 1
+   January 2027, and with it the releases it signed, 0.20.3.20 and
+   0.20.3.21 among them. Still to do: withdraw the key file, add the
+   second token, and publish the fingerprints somewhere this
+   repository's credentials do not reach. After that, a signed
    package repository, so that `pkg upgrade` updates Beryllium.
 6. **Assurance.** A FreeBSD test machine for CI, review records for the
    223 imported FreeBSD patches on security paths, and the allocator
