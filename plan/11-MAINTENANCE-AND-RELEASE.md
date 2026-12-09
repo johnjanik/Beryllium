@@ -774,11 +774,20 @@ Neither was changed here. Whether the option goes, and whether the two
 old releases stay on GitHub, are the owner's to decide; SECURITY.md
 says what the option does.
 
-**Also to know:** `publish-release` without `--key` still looks for the
-key file. With the file gone it stops; with the file there the
-installer's own check refuses what it signed. Either way nothing is
-published, and the token's file has to be named
-(`--key`, or `BERYLLIUM_RELEASE_KEY`).
+**`publish-release` and the key file.** Without `--key` the tool
+signed with `~/.ssh/beryllium-release`, the key file. After the
+withdrawal that default could only fail: with the file gone the tool
+stopped, and with the file there the installer's own check refused what
+it signed. Changed the same day: named by neither `--key` nor
+`BERYLLIUM_RELEASE_KEY`, the key is the one key file in `~/.ssh` called
+`beryllium-release*` whose key `allowed_signers` holds. With two such
+files, one for each token, the tool lists them with their fingerprints
+and stops. It does not try them in turn: it cannot see which token is
+in the port, and with a single token plugged in OpenSSH sends the PIN to
+that token without first asking whether the key is its own
+(`sk-usbhid.c`, read and not run), so a PIN typed for the other token's
+key may cost the plugged-in token one of its eight tries. Three tests
+cover the choice, and five deliberate faults in it were each caught.
 
 And the manual page inside the package of 0.22.7.24 was built before
 the withdrawal: it names the key file's key as accepted until 1 January

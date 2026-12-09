@@ -16,13 +16,15 @@
 #
 # Signing (plan/18 section 5; freebsd/release-keys/README.md): RELEASE
 # names the release (version, tag, commit, date) and lists the SHA-256 of
-# every file in it, and RELEASE.sig is its signature, made with the key in
-# ~/.ssh/beryllium-release (or --key FILE, or BERYLLIUM_RELEASE_KEY). With
-# a hardware token's key file, ssh-keygen asks for the token's PIN and then
+# every file in it, and RELEASE.sig is its signature, made with the key
+# file named by --key FILE or BERYLLIUM_RELEASE_KEY. Named by neither, it
+# is the one key file in ~/.ssh (beryllium-release*) whose key
+# freebsd/release-keys/allowed_signers lists; where two such files lie
+# there, one for each token, the tool stops and lists them. With a
+# hardware token's key file, ssh-keygen asks for the token's PIN and then
 # for a touch (freebsd/SIGNING.md is the walkthrough). A release is not
 # published without a signature, and nothing is signed with a key that
-# freebsd/release-keys/allowed_signers does not list: users' installers
-# would refuse it. Before anything is uploaded, this checkout's install.sh
+# the list does not hold: users' installers would refuse it. Before anything is uploaded, this checkout's install.sh
 # verifies what was made (install.sh --verify-only), and after the upload
 # it verifies what GitHub serves. SHA256SUMS is still written, for older
 # copies of install.sh and for checking by hand.
@@ -48,7 +50,7 @@ set -eu
 
 DRAFT=""
 DRYRUN=0
-KEY="${BERYLLIUM_RELEASE_KEY:-${HOME:-/root}/.ssh/beryllium-release}"
+KEY="${BERYLLIUM_RELEASE_KEY:-}"
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--draft) DRAFT=--draft ;;
@@ -74,8 +76,45 @@ case "$TAG" in
 *[!0-9A-Za-z._-]*) die "the tag may hold letters, digits, dots, hyphens and underscores only (got '$TAG')" ;;
 esac
 command -v ssh-keygen >/dev/null 2>&1 || die "ssh-keygen is needed to sign the release"
-[ -f "$KEY" ] || die "no release signing key at $KEY (--key FILE, or BERYLLIUM_RELEASE_KEY); a release is not published unsigned. freebsd/release-keys/README.md says which keys sign releases"
 TOOLS=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=$(git rev-parse --show-toplevel)
+COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD)
+SIGNERS="$REPO_ROOT/freebsd/release-keys/allowed_signers"
+
+# listed PUBFILE: is the key in it one that users' installers accept?
+listed() {
+	keyblob=$(awk 'NF >= 2 && $1 !~ /^#/ { print $2; exit }' "$1")
+	[ -n "$keyblob" ] || return 1
+	grep -v '^#' "$SIGNERS" | grep -qF -- " $keyblob"
+}
+
+# The key that signs, where neither --key nor BERYLLIUM_RELEASE_KEY names
+# it: the one key file in ~/.ssh, under the names freebsd/SIGNING.md gives
+# them, whose key the list holds. A withdrawn key's file is not on the
+# list and is passed over. Two tokens have two such files, and one token is
+# in the port: the tool cannot see which, and a PIN typed for the other
+# token may count against that token's tries, so then it asks.
+if [ -z "$KEY" ]; then
+	SSHDIR="${HOME:-/root}/.ssh"
+	found=""
+	count=0
+	for pub in "$SSHDIR"/beryllium-release*.pub; do
+		[ -f "$pub" ] || continue
+		[ -f "${pub%.pub}" ] || continue
+		listed "$pub" || continue
+		count=$((count + 1))
+		KEY=${pub%.pub}
+		found="$found
+  $KEY  $(ssh-keygen -lf "$pub" 2>/dev/null | awk '{ print $2 }')"
+	done
+	case $count in
+	0) die "no key was named (--key FILE, or BERYLLIUM_RELEASE_KEY), and $SSHDIR holds no key file (beryllium-release*) whose key is in freebsd/release-keys/allowed_signers; a release is not published unsigned. freebsd/SIGNING.md says how a token's key is made and added" ;;
+	1) echo "Signing with $KEY: the one key file in $SSHDIR whose key users' installers accept." ;;
+	*) die "$count key files in $SSHDIR hold a key that users' installers accept:$found
+Name the one whose token is plugged in (--key FILE, or BERYLLIUM_RELEASE_KEY). Nothing was signed or published" ;;
+	esac
+fi
+[ -f "$KEY" ] || die "no release signing key at $KEY (--key FILE, or BERYLLIUM_RELEASE_KEY); a release is not published unsigned. freebsd/release-keys/README.md says which keys sign releases"
 
 # manifest_of PACKAGE OUTFILE: the package's BUILD-MANIFEST.json. pkg stores
 # paths with their leading slash; bsdtar lists and matches them as stored,
@@ -85,17 +124,14 @@ manifest_of() {
 	tar -xOf "$1" "$member" >"$2" 2>/dev/null || tar -xOf "$1" "${member#/}" >"$2" 2>/dev/null
 }
 
-REPO_ROOT=$(git rev-parse --show-toplevel)
-COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD)
-
 # The key has to be one this checkout's installer accepts. Said before
 # anything is signed, where the public half lies beside the key (ssh-keygen
 # writes the two together): with a token, a signature costs a PIN and a
 # touch. Without that file the check after signing still holds.
 if [ -f "$KEY.pub" ]; then
-	keyblob=$(awk 'NF >= 2 && $1 !~ /^#/ { print $2; exit }' "$KEY.pub")
-	[ -n "$keyblob" ] || die "$KEY.pub is not a public key file"
-	grep -v '^#' "$REPO_ROOT/freebsd/release-keys/allowed_signers" | grep -qF -- " $keyblob" ||
+	awk 'NF >= 2 && $1 !~ /^#/ { key = 1; exit } END { exit !key }' "$KEY.pub" ||
+		die "$KEY.pub is not a public key file"
+	listed "$KEY.pub" ||
 		die "the key $KEY is not in freebsd/release-keys/allowed_signers, so users' installers would refuse a release it signed. Add it (freebsd/tools/release-key add --name NAME $KEY.pub), merge that, and publish from the merged commit. Nothing was signed or published"
 fi
 [ -z "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ] ||

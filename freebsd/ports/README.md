@@ -563,9 +563,9 @@ The release is signed with the hardware token whose key file `--key`
 names (it asks for the token's PIN and a touch;
 [SIGNING.md](../SIGNING.md) is the walkthrough), and nothing is
 published without a signature. Without `--key` or
-`BERYLLIUM_RELEASE_KEY` the tool looks for `~/.ssh/beryllium-release`,
-the key file that was withdrawn on 9 December 2026, and publishes
-nothing. Before uploading,
+`BERYLLIUM_RELEASE_KEY` the tool takes the one key file in `~/.ssh`
+named `beryllium-release*` whose key the installer accepts, and where
+there are two it lists them and stops. Before uploading,
 the tool runs this checkout's `install.sh --verify-only` on the files it
 made; after uploading, it runs it again on what GitHub serves, and says
 so if that fails. [freebsd/release-keys](../release-keys/README.md) has

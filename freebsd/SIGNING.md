@@ -374,6 +374,14 @@ freebsd/tools/publish-release --dry-run --key ~/.ssh/beryllium-release-token1 v0
 
 It asks for the PIN and a touch, as in step B5.
 
+`--key` names the key file of the token that is plugged in. Give the
+file that belongs to that token: the tool cannot see which token is in
+the port, and a PIN typed for another token's key may count against the
+tries of the one that is plugged in. Without `--key` the tool looks in
+`~/.ssh` for key files named `beryllium-release*` whose key the
+installer accepts. If there is one, it signs with it and says so first. If there are two, as when both tokens' files lie there, it
+lists them with their fingerprints and stops.
+
 Check, in its output:
 
 - `Signature verified: Good "beryllium-release" signature for release@beryllium with ED25519-SK key SHA256:...`
@@ -413,12 +421,17 @@ on your paper, and the last line starts with `Verified:`.
 
 Pull it out. It is plugged in to sign and at no other time.
 
-For later releases only part D is needed. To leave out `--key`, put
-this line in your shell's start file (`~/.profile` for sh):
+For later releases only part D is needed. `--key` can be left out
+where `~/.ssh` holds one accepted key file (step D2). Where it holds
+two, name the file each time, or put the token you sign with in your
+shell's start file (`~/.profile` for sh):
 
 ```sh
 export BERYLLIUM_RELEASE_KEY="$HOME/.ssh/beryllium-release-token1"
 ```
+
+`--key` on the command line still wins over it, for the day the other
+token signs.
 
 ## E. Withdraw the key file
 
@@ -458,9 +471,9 @@ on the build machine, or in a copy made of it, delete it:
 rm ~/.ssh/beryllium-release ~/.ssh/beryllium-release.pub
 ```
 
-Without `--key`, `publish-release` looks for that file. From here on
-name the token's file each time, or set `BERYLLIUM_RELEASE_KEY` as step
-D5 says.
+`publish-release` no longer looks for that file. Until 9 December 2026
+it was what the tool signed with when no key was named; since then it
+passes over any key file whose key is not on the list (step D2).
 
 Check, after the merge and in the directory of step D4:
 
@@ -513,6 +526,8 @@ last key, so the other token has to be on the list first.
 | The token no longer answers after three wrong PINs | The token wants to be plugged in again | Pull it out and plug it in |
 | `pin retries: 0` | The token is locked | `fido2-token -R /dev/uhid0`, in the first seconds after plugging it in, resets it. That destroys the release key and every web site login kept on the token. Then B2, B3 and part C with the new key, and withdraw the old one |
 | `release-key add` says the file `is the private half` | You gave the file without `.pub` | Give the `.pub` file |
+| `publish-release` says `2 key files in ... hold a key that users' installers accept` | Both tokens' key files are in `~/.ssh` and none was named | Run it again with `--key` and the file of the token that is plugged in |
+| `publish-release` says `no key was named` | No key file named `beryllium-release*` in `~/.ssh` has a key on the list | `--key FILE` if the file is elsewhere. If the key is not on the list yet, part C |
 | `publish-release` says the key `is not in freebsd/release-keys/allowed_signers` | Part C is not merged, or this checkout is older than the merge | Step D1 |
 | `publish-release` says `install.sh does not accept the signed release` | The key is listed and the installer still refuses: a first day in the future, or a withdrawn key | `freebsd/tools/release-key list` shows each key's dates |
 | `sh install.sh --verify-only` refuses the new release on another machine | That copy of `install.sh` is older than the merge of part C | Fetch `install.sh` again |

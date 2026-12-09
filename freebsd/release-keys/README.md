@@ -92,10 +92,13 @@ making its key, getting the installer to accept it, and signing.
 `freebsd/tools/publish-release` signs with the key named by `--key FILE`
 or `BERYLLIUM_RELEASE_KEY`: for a token, the small file `ssh-keygen`
 wrote when the key was made, such as `~/.ssh/beryllium-release-token1`.
-Name it each time: without either the tool looks for
-`~/.ssh/beryllium-release`, the key file that was withdrawn, and
-publishes nothing. It refuses to publish without a signature. It refuses before it signs if
-that key is not in `allowed_signers`. Before it uploads anything it runs
+Named by neither, it is the one key file in `~/.ssh` called
+`beryllium-release*` whose key is in `allowed_signers`. Where two such
+files lie there, one for each token, the tool lists them and stops: it
+cannot see which token is plugged in. The withdrawn key's file is not on
+the list and is passed over. The tool refuses to publish without a
+signature, and refuses before it signs if the key is not in
+`allowed_signers`. Before it uploads anything it runs
 this checkout's `install.sh --verify-only` on the files it made, and
 after the upload it runs it again on what GitHub serves.
 
