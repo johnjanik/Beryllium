@@ -17,6 +17,7 @@ All sign under the name `release@beryllium`.
 | Key | Fingerprint | Kind | Accepted |
 |---|---|---|---|
 | YubiKey 5C NFC, token 1 | `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8` | ED25519-SK, a hardware token | from 7 December 2026 |
+| YubiKey 5C NFC, token 2 | `SHA256:9zkU3B7YoVUfovVInqwiTDmBSBGvAsPewIU6C5ZYjds` | ED25519-SK, a hardware token | from 8 December 2026 |
 | Build machine key | `SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc` | ED25519, a key file | **withdrawn** on 9 December 2026: no release signed with it is accepted |
 <!-- release-keys: end -->
 

@@ -257,6 +257,7 @@ All sign under the name `release@beryllium`:
 
 <!-- release-keys: begin (written by freebsd/tools/release-key; do not edit) -->
 - `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`: YubiKey 5C NFC, token 1 (ED25519-SK, a hardware token). Accepted from 7 December 2026.
+- `SHA256:9zkU3B7YoVUfovVInqwiTDmBSBGvAsPewIU6C5ZYjds`: YubiKey 5C NFC, token 2 (ED25519-SK, a hardware token). Accepted from 8 December 2026.
 <!-- release-keys: end -->
 
 A hardware token's key cannot leave the token, and each signature needs
