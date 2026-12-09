@@ -8,7 +8,7 @@
 .\" (plan/13-FEATURE-MATRIX.md); this page claims nothing a test does not
 .\" back.
 .\" One sentence per line; check with freebsd/tools/check-man.
-.Dd November 16, 2026
+.Dd December 9, 2026
 .Dt BERYLLIUM-SANDBOX 7
 .Os Beryllium @@VERSION@@
 .Sh NAME
@@ -67,7 +67,7 @@ shared read-only is read-only by its Capsicum rights.
 A renderer is given no swap file, so page content parked by a background
 tab stays in memory.
 .It
-From 0.20.3.22 a child process gives up the means to gain privileges
+From 0.22.7.24 a child process gives up the means to gain privileges
 .Pq Dv PROC_NO_NEW_PRIVS_CTL , see Xr procctl 2 :
 if it executes a set-user-ID file, nothing is gained.
 The browser process does not, because it starts helper programs.
@@ -83,14 +83,15 @@ enabled, each renderer does the following before it handles page content:
 .Bl -enum
 .It
 It reads what capability mode would refuse later and keeps the answers:
-time zone data, message catalogues, the amount of memory.
+time zone data, message catalogues, the amount of memory and, from
+0.22.7.24, the font configuration.
 .It
 It judges every descriptor it holds by the admission rule below and cuts
 each one it keeps to the rights of its kind.
 .It
 It limits its standard streams.
 .It
-From 0.20.3.22 it gives up what capability mode leaves it and it has no
+From 0.22.7.24 it gives up what capability mode leaves it and it has no
 use for: new privileges, core files, new processes
 .Pq Dv RLIMIT_NPROC ,
 and being traced
@@ -114,7 +115,7 @@ If any step fails, the renderer ends.
 A renderer asked to confine itself never runs unconfined.
 .Pp
 The browser does not take the renderer's word for it.
-From 0.20.3.22 it sends a renderer nothing, not even the invitation to
+From 0.22.7.24 it sends a renderer nothing, not even the invitation to
 connect, until the kernel says that the process is in capability mode.
 A renderer needs nothing from the browser to get that far.
 One that has exited, that the kernel gives no answer for, or that is not
@@ -273,7 +274,7 @@ sends it, so the limits do not depend on the renderer's cooperation.
 .El
 .Ss Utility services
 Some utility services take bytes from the browser and give bytes back.
-From 0.20.3.22 such a service can be locked down as a renderer is, as an
+From 0.22.7.24 such a service can be locked down as a renderer is, as an
 experiment that is off by default.
 With
 .Cm BerylliumCapsicumUtilities
@@ -339,7 +340,7 @@ procstat -s $(pgrep -f -- --type=renderer)
 .Ed
 .Pp
 List the descriptors of one renderer with their Capsicum rights.
-From 0.20.3.22 a locked-down renderer refuses this unless it was started
+From 0.22.7.24 a locked-down renderer refuses this unless it was started
 traceable, with
 .Cm BerylliumRendererTraceable
 enabled beside the lockdown:
@@ -375,7 +376,7 @@ sends to standard error.
 .Bl -diag
 .It "beryllium-sandbox: renderer pid=N capability_mode=1 closed_directories=N limited=N threads=N thread_names=... hardening=..."
 A renderer locked down.
-From 0.20.3.22 the line ends with what else the renderer gave up:
+From 0.22.7.24 the line ends with what else the renderer gave up:
 .Li no-new-privileges ,
 .Li no-core ,
 .Li no-fork ,
@@ -419,7 +420,7 @@ With
 enabled: capability mode refused the renderer a system call.
 The frames are where the call was made and the return addresses above
 it, each as a module and an offset.
-The renderer goes on; before 0.20.3.22 the switch ended it.
+The renderer goes on; before 0.22.7.24 the switch ended it.
 .It "beryllium-sandbox: this kernel has no capability mode ..."
 .It "beryllium-sandbox: on this kernel a process in capability mode can signal another process ..."
 The browser's check of the kernel at start failed.
@@ -461,12 +462,13 @@ browser's limits before sending in 0.20.3.13.
 The browser's check of each renderer with the kernel, the status page and
 the limits other processes apply before sending followed in 0.20.3.21.
 The status page of 0.20.3.21 had no word for a starting renderer and
-listed it as not attested; the word came with 0.20.3.22.
-0.20.3.22 also brought the calls a renderer makes beside capability mode,
+listed it as not attested; the word came with 0.22.7.24, the first
+release on Chromium 158.
+0.22.7.24 also brought the calls a renderer makes beside capability mode,
 the invitation held until the kernel has answered, the check of the
 kernel at start, the report of refused calls, the experimental lockdown
-of utility services and the reasons for the processes that are not
-confined.
+of utility services, the reasons for the processes that are not
+confined, and the reading of the font configuration before the lockdown.
 .Sh CAVEATS
 A process in capability mode cannot write a core dump.
 To see which call a confined renderer was refused, enable

@@ -4,7 +4,7 @@
 .\" Source: man/beryllium.1 in the Beryllium repository.
 .\" The port replaces @@VERSION@@ and the /usr/local prefix at install.
 .\" One sentence per line; check with freebsd/tools/check-man.
-.Dd November 16, 2026
+.Dd December 9, 2026
 .Dt BERYLLIUM 1
 .Os Beryllium @@VERSION@@
 .Sh NAME
@@ -98,7 +98,7 @@ With the lockdown on, a renderer writes a line to the log for each system
 call capability mode refuses it, with the code that made the call, and
 goes on.
 For finding such calls.
-Before 0.20.3.22 the renderer ended at the first one.
+Before 0.22.7.24 the renderer ended at the first one.
 .It Cm BerylliumCapsicumUtilities
 Off by default.
 An experiment: three utility services
@@ -114,7 +114,9 @@ set-user-ID file.
 On by default.
 With the lockdown on, the browser sends a renderer nothing until the
 kernel says the renderer is in capability mode.
-Disabled, the order is that of 0.20.3.21, for comparison.
+Disabled, the invitation goes out when the renderer is launched and the
+kernel is asked when it connects, the order before 0.22.7.24, for
+comparison.
 .It Cm BerylliumReceiveSideLimits
 On by default.
 A switch for tests.
@@ -427,7 +429,8 @@ The renderer lockdown is experimental and off by default.
 .Xr beryllium-sandbox 7
 states what is and is not enforced and how to check it.
 .Pp
-Releases from 0.20.3.19 on are signed.
+Releases are signed, from 0.22.7.24 on with a key held in a hardware
+token.
 The installer,
 .Pa install.sh
 in the repository, verifies the signature of a release before it
@@ -445,9 +448,12 @@ SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8
 .Ed
 .\" release-keys: end
 .Pp
-A key that is a file is accepted for a stated time only.
 A hardware token's key cannot be copied, and each signature made with
 it needs the token, its PIN and a touch.
+The releases before 0.22.7.24 were signed with a key kept in a file, or
+not signed.
+That key was withdrawn on 9 December 2026 and those releases are no
+longer published: the installer takes none of them.
 The list of keys in force is in
 .Pa freebsd/release-keys
 in the repository.
