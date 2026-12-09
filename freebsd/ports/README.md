@@ -11,11 +11,11 @@ Status: **builds and runs** up to 0.20.3.22. The 16.0-CURRENT build of
 is in `plan/13-FEATURE-MATRIX.md`.
 
 The port is at **0.22.7.24**: Helium 0.22.7 on Chromium 158.0.8127.107,
-the security update. Its predecessor 0.22.7.23, the same without one
-patch, was built on 7 December 2026 and tested on 8 December. Steps 8
-and 9 below have a part that applies to this update only, and "What to
-expect from the first builds" at the end says what the first build
-showed.
+the security update, built and tested on 9 December 2026. Its
+predecessor 0.22.7.23, the same without one patch, was built on 7
+December and tested on 8 December. Steps 8 and 9 below have a part that
+applies to this update only, and "What to expect from the first builds"
+at the end says what the first builds showed.
 
 `install.sh --build` at the top of the repository runs the steps below
 for you (with `--dry-run` to see them first). Follow them by hand to
@@ -502,8 +502,9 @@ has not been measured.
     used. Step 11 says what to do;
   - *test*: with the renderer lockdown on, fontconfig's start-up ran
     after the lockdown and was refused its files. One patch more
-    (`security/beryllium-fonts-before-lockdown.patch`) makes the tree
-    0.22.7.24, which has not been built.
+    (`security/beryllium-fonts-before-lockdown.patch`) made the tree
+    0.22.7.24, which built on 9 December 2026 and passed the suite with
+    and without the lockdown.
 
   Before that build every patch had been applied to the real
   158.0.8127.107 source outside a build: FreeBSD's 1,680 (two

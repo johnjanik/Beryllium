@@ -703,17 +703,11 @@ on the old base.
 
 When the suite passes:
 
-1. In `README.md`, write the new release into the Status section and
-   remove the security notice if one is there. In `SECURITY.md`, remove
-   the section "Known vulnerabilities in the latest release".
-2. Bring `plan/feature-matrix.toml` up to date with what was measured
-   on this build and run `freebsd/tools/feature-matrix`.
-3. Commit, push, merge.
-4. Check that other people can install it. The package needs the
-   versions of its libraries that the build used, and users get those
-   from FreeBSD's package servers, which follow the ports tree by some
-   days. List what the servers offer, then what the package needs and
-   they do not have:
+1. Check that other people can install it, before anything tells them
+   that the release is there. The package needs the versions of its
+   libraries that the build used, and users get those from FreeBSD's
+   package servers, which follow the ports tree by some days. List what
+   the servers offer, then what the package needs and they do not have:
 
    ```sh
    doas pkg update
@@ -729,7 +723,15 @@ When the suite passes:
 
    Check: the last command prints nothing. A library it prints is one
    the servers do not offer yet. Nobody but you could install the
-   release, so wait a day and run the three commands again.
+   release, so wait a day and run the three commands again. Leave the
+   README and its security notice as they are until this check passes.
+2. In `README.md`, write the new release into the Status section and
+   remove the security notice if one is there. In `SECURITY.md`, move
+   the section "Known vulnerabilities in the latest release" under
+   "Past notices" and bring its last paragraphs up to date.
+3. Bring `plan/feature-matrix.toml` up to date with what was measured
+   on this build and run `freebsd/tools/feature-matrix`.
+4. Commit, push, merge.
 5. Publish, from `main`, with the package of a clean build. The
    release is signed with a hardware token: [SIGNING.md](SIGNING.md),
    part D, is this step in full, with a rehearsal first.
@@ -741,6 +743,11 @@ When the suite passes:
 6. Write into the release notes and into `plan/11` how many days passed
    between Chrome's release and this package. That number is the
    project's measure of how well this procedure is working.
+
+(Until 9 December 2026 this list had the check for other people after
+the README's change. The first release made with it showed the fault:
+the notice would have gone from the README before anyone knew whether
+the release could be installed.)
 
 ## When an upstream is behind
 
@@ -784,8 +791,8 @@ the fix for a bug that is being used in attacks, the README and
   it is exploited, what users should do until the next release, and
   where the update stands.
 - **SECURITY.md**: a section "Known vulnerabilities in the latest
-  release" with the dates, Chrome's own counts, and links to Chrome's
-  release posts and CISA's catalogue.
+  release", put before "Past notices", with the dates, Chrome's own
+  counts, and links to Chrome's release posts and CISA's catalogue.
 
 The notice of 5 December 2026 is a model. It is in the repository's
 history:
@@ -798,7 +805,9 @@ Say only what the sources say. Google restricts the details of most
 bugs, so do not write that Beryllium's settings make a bug harmless
 unless that has been shown. Commit the notice straight to `main`: it is
 a document change, and it protects nobody while it waits on a branch.
-Both parts are removed in step 13.
+In step 13 the README's notice is removed and the section in
+`SECURITY.md` moves under "Past notices", where the one of 5 December
+2026 now stands.
 
 ## If something goes wrong
 

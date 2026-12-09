@@ -26,18 +26,24 @@ Packages are published for FreeBSD 16.0-CURRENT on amd64. Building from
 source on other FreeBSD versions is supported on a best-effort basis.
 
 When the latest release is known to lack the fix for a bug that is being
-used in attacks, the README and the section below say so, from the day
-it is known until a release has the fix.
+used in attacks, the README and a section here, "Known vulnerabilities
+in the latest release", say so, from the day it is known until a
+release has the fix. There is no such section now: nothing of that kind
+is known about the latest release, 0.22.7.24, as of 9 December 2026.
+The notices of the past are kept below.
 
-## Known vulnerabilities in the latest release
+## Past notices
 
-Written 5 December 2026. This section is removed when a release has the
-fixes; that release's notes will say so.
+### 5 to 9 December 2026: 0.20.3.21 and CVE-2026-125350
 
-**The latest release, 0.20.3.21, lacks the fix for a browser bug that is
-being used in attacks, and several hundred other security fixes.** It
-was released on 16 November 2026 and is built on Chromium 156.0.8078.79,
-which Google published on 29 October 2026.
+This stood here and at the top of the README from 5 December 2026 until
+0.22.7.24, which has the fixes. It is kept as it was written, with its
+last three paragraphs brought up to date.
+
+**0.20.3.21 lacks the fix for a browser bug that is being used in
+attacks, and several hundred other security fixes.** It was released on
+16 November 2026 and is built on Chromium 156.0.8078.79, which Google
+published on 29 October 2026. Every earlier release lacks them too.
 
 - **CVE-2026-125350, use after free in XML, rated High.** Fixed in
   Chrome 157.0.8103.50 on 9 November 2026. Google's release note says:
@@ -68,35 +74,35 @@ which Google published on 29 October 2026.
   about whether Beryllium's configuration changes what any of them can
   reach. Assume it does not.
 
-**What to do until the next release.**
+**What to do.** Update to 0.22.7.24 or a later release. 0.20.3.21 was
+not patched: as the table above says, a fix ships as a new release.
+Until you have updated, do not open web pages you do not trust in
+0.20.3.21 or an earlier release. The experimental renderer lockdown
+(`--enable-features=BerylliumCapsicumRenderer`, described in the
+README) puts the process that shows a page in capability mode, where
+it cannot open a file by name or make a network connection. It was not
+tried against this exploit, it is not a complete sandbox, and it does
+not fix the bug.
 
-- Do not open web pages you do not trust in 0.20.3.21. For those, use a
-  browser that has the current fixes.
-- The experimental renderer lockdown
-  (`--enable-features=BerylliumCapsicumRenderer`, described in the
-  README) puts the process that shows a page in capability mode, where
-  it cannot open a file by name or make a network connection. It has
-  not been tried against this exploit, it is not a complete sandbox,
-  and it does not fix the bug: it limits the harm and is no remedy.
-- 0.20.3.21 will not be patched. As the table above says, the fix ships
-  as a new release.
+**The update.** 0.22.7.24 is based on Helium 0.22.7 and Chromium
+158.0.8127.107, which has every fix named above. Its sources were in
+this repository from 5 December 2026. A first build, 0.22.7.23, was
+made on 7 December and tested on 8 December; with the experimental
+lockdown on, one test found a fault, which 0.22.7.24 corrects. On
+0.22.7.24 the test suite passed with default settings and with the
+lockdown on 9 December 2026.
 
-**The update.** The next release is based on Helium 0.22.7 and Chromium
-158.0.8127.107, the current Chrome stable release, which has every fix
-named above. Its sources are in this repository since 5 December 2026.
-A first build, 0.22.7.23, was made on 7 December and tested on 8
-December: the test suite passes on it with default settings, and with
-the experimental lockdown on one test found a fault that is corrected
-in the tree. The tree now builds 0.22.7.24. It is released when the
-test suite passes on it both ways; the README will name it.
-
-**How late this is.** The fix for the exploited bug was public on 9
+**How late this was.** The fix for the exploited bug was public on 9
 November, and Helium had it on 10 November (0.21.2). Beryllium released
 0.20.3.21 a week later without it, and nothing in the project's process
-noticed until 5 December. The target is a release within 72 hours of a
-Helium release that carries security fixes
-([plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) section 1); section 9
-there records this miss and what changes.
+noticed until 5 December. 0.22.7.24 was tested on 9 December: 30 days
+after the fix was public, 8 days after the Chrome release it is built
+on, and 5 days after Helium's tag for that release. The target is a
+release within 72 hours of a Helium release that carries security
+fixes ([plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) section 1);
+section 9 there records this miss and what changed, and
+[freebsd/UPDATING.md](freebsd/UPDATING.md) is the procedure written
+because of it.
 
 Sources: Chrome Releases, "Stable Channel Update for Desktop" of
 [3 November](https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop.html),
