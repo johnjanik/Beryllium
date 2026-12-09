@@ -716,11 +716,78 @@ provided by packages, `libsndio.so.9.0` by sndio 1.11.0 among them, and
 
 So SIGNING.md's part D has been done once with a real token, and the
 project met the date it had set itself: a release signed with a token
-before the key file stops being accepted on 1 January 2027. Parts E
-(withdraw the key file) and F (the second token) are open.
+before the key file was to stop being accepted on 1 January 2027.
+Part E (withdraw the key file) was done the same day (section 16);
+part F (the second token) is open.
 
 **Open after this release:** Chrome 159 (section 14); the key file's
-withdrawal; the runs that were not made on this build (the noise
+withdrawal (done the same day, section 16); the runs that were not made on this build (the noise
 battery, the survey, the repeated lockdown runs, YouTube); and the
 check in `publish-release` that would make step 13's library check a
 rule, which has now been seen to work on FreeBSD by hand.
+
+## 16. The key file withdrawn, the older releases taken down (9 December 2026)
+
+Two things the owner did the day 0.22.7.24 was published, and what they
+leave.
+
+**The key file.** Its key was withdrawn with `release-key withdraw`
+and the change merged within the hour after the release (SIGNING.md's
+part E). On the main branch the first token's key is the one key the
+installer accepts, the `Build machine key` is in `revoked_keys`, and
+`release-key list` finds every copy in agreement. The main branch's
+`install.sh`, run on Linux with stand-ins for `pkg` and `fetch` on the
+files GitHub serves:
+
+- verifies 0.22.7.24: a good signature with the token's key, and the
+  package's SHA-256;
+- refuses 0.20.3.21: `the signature on the release manifest does not
+  verify`. 0.20.3.20 was signed with the same key.
+
+**The older releases.** The releases up to 0.20.3.19 are no longer on
+GitHub, and neither are their tags. The owner took them down on
+purpose. Three releases and three tags are left: `v0.22.7.24`,
+`v0.20.3.21` and `v0.20.3.20`. Asked for one that is gone, the
+installer says it finds no published release and installs nothing.
+The commits those releases were built from are in the history of the
+main branch as before.
+
+**So the installer takes one release, 0.22.7.24.** A Beryllium that is
+installed already is not touched: it runs on, and `sh install.sh`
+updates it.
+
+**What this leaves in `install.sh`,** made for releases that are gone:
+
+- the SHA-256 by which it knew the package of 0.20.3.18, the last
+  unsigned release, when asked for it by name. With that release gone
+  it matches nothing;
+- `--allow-unsigned`, which with `--release TAG` takes a release on the
+  checksum file beside it and checks no signature. It does not look at
+  whether the release has one. Tried on a release signed with a key the
+  installer does not accept: refused without the option, taken with it,
+  under the line `NOT VERIFIED BY SIGNATURE`. Of what is on GitHub it
+  reaches 0.20.3.20 and 0.20.3.21, and so it is the one way left to
+  install either with the installer. Both lack the fix for
+  CVE-2026-125350.
+
+Neither was changed here. Whether the option goes, and whether the two
+old releases stay on GitHub, are the owner's to decide; SECURITY.md
+says what the option does.
+
+**Also to know:** `publish-release` without `--key` still looks for the
+key file. With the file gone it stops; with the file there the
+installer's own check refuses what it signed. Either way nothing is
+published, and the token's file has to be named
+(`--key`, or `BERYLLIUM_RELEASE_KEY`).
+
+And the manual page inside the package of 0.22.7.24 was built before
+the withdrawal: it names the key file's key as accepted until 1 January
+2027. The page says its list is that of its release and points to the
+repository for the list in force; README and SECURITY.md say so too.
+The next package carries the page as it is now.
+
+**Open:** the second token (SIGNING.md's part F). With one token and no
+key file, a lost or locked token means no release, a security update
+included, until a new token's key has been added by a commit. And the
+fingerprints published somewhere this repository's credentials do not
+reach.

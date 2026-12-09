@@ -5,19 +5,24 @@ written on 7 December 2026, the day the first token arrived. It replaces
 the four lines that stood under "When the hardware tokens arrive" in
 [release-keys/README.md](release-keys/README.md).
 
-Parts A to D were done with the first token: its key is on the main
-branch since 8 December 2026, and 0.22.7.24 was signed with it and
-published on 9 December. Parts E and F have not been done. How far
-each part was tried is said at the end, under
+Parts A to E were done with the first token: its key is on the main
+branch since 8 December 2026, 0.22.7.24 was signed with it and
+published on 9 December, and the key file was withdrawn the same day.
+The token's key is now the one key users' installers accept. Part F,
+the second token, has not been done. How far each part was tried is
+said at the end, under
 [What was run, and where](#what-was-run-and-where). Read that once.
 
 ## 1. What changes
 
-Until now `publish-release` signed with a key file,
+Up to 0.20.3.21 `publish-release` signed with a key file,
 `~/.ssh/beryllium-release`. A file can be copied by any program that
-runs as you. That is why users' installers stop accepting that key on
-**1 January 2027**, and with it every release it signed, the latest one
-too. A release signed with the token has to be out before that day.
+runs as you. That is why users' installers were to stop accepting that
+key on 1 January 2027, and with it every release it signed. A release
+signed with the token had to be out before that day. 0.22.7.24 was that
+release, and the key file was withdrawn as soon as it was out
+(part E): since 9 December 2026 the installer takes releases signed
+with a token and no others.
 
 With the token:
 
@@ -39,7 +44,7 @@ The parts, in order:
 | B | Set the PIN, make the key, try it | once per token |
 | C | Add the key to the repository and merge | once per token |
 | D | Sign and publish a release | every release |
-| E | Withdraw the key file | once, after the first release from D |
+| E | Withdraw the key file | once, after the first release from D. Done on 9 December 2026 |
 | F | The second token | when it arrives |
 
 Parts A to C take about half an hour. They can be done while the
@@ -285,8 +290,11 @@ once. Give it the `.pub` file: the tool refuses the other one.
 freebsd/tools/release-key list
 ```
 
-Check: two keys under `Accepted:`, the key file and the token, and the
-last line `install.sh and the documents agree with the lists.`
+Check: the new key under `Accepted:`, with any key that was there
+before, and the last line
+`install.sh and the documents agree with the lists.` (For the first
+token the other key was the key file, which has been withdrawn since.
+For the second it is the first token.)
 
 ```sh
 git status --short
@@ -414,12 +422,16 @@ export BERYLLIUM_RELEASE_KEY="$HOME/.ssh/beryllium-release-token1"
 
 ## E. Withdraw the key file
 
-Do this after step D4 has passed, and not before: until then the key
-file is the only way back.
+Done on 9 December 2026, after step D4 had passed for 0.22.7.24. This
+part is kept as the record of what was run, and as the pattern for
+withdrawing any key.
 
-The key file stops being accepted on 1 January 2027 by itself.
-Withdrawing it does the same at once and for good: installers fetched
-after the merge refuse every release it signed (0.20.3.19 to
+It was done after step D4 and not before: until then the key file was
+the only way back.
+
+The key file would have stopped being accepted on 1 January 2027 by
+itself. Withdrawing it did the same at once and for good: installers
+fetched after the merge refuse every release it signed (0.20.3.19 to
 0.20.3.21). A browser that is already installed is not touched.
 
 ```sh
@@ -433,14 +445,22 @@ freebsd/tools/release-key withdraw SHA256:WqmnUvCQ
 Check: it prints `withdrawing ED25519 key SHA256:WqmnUvCQ...` and
 `Build machine key`. Then `freebsd/tools/release-key list` shows the
 key under `Withdrawn:` and the token alone under `Accepted:`.
+`git status --short` shows the seven files of step C2 and
+`freebsd/release-keys/revoked_keys`.
 
-Run the tests as in step C2, commit with `git add -u` as in step C3,
-push, merge. Then delete the key file from the build machine and from
-any copy you made of it:
+Then the tests as in step C2, a commit with `git add -u` as in step C3,
+push, merge.
+
+The key file signs nothing that anyone accepts any more. If it is still
+on the build machine, or in a copy made of it, delete it:
 
 ```sh
 rm ~/.ssh/beryllium-release ~/.ssh/beryllium-release.pub
 ```
+
+Without `--key`, `publish-release` looks for that file. From here on
+name the token's file each time, or set `BERYLLIUM_RELEASE_KEY` as step
+D5 says.
 
 Check, after the merge and in the directory of step D4:
 
@@ -458,10 +478,12 @@ is refused: `the signature on the release manifest does not verify`.
 
 ## F. The second token
 
-With one token there is no spare. If it is lost, breaks, or locks
+With one token there is no spare, and since part E there is no key
+file to fall back on either. If the token is lost, breaks, or locks
 after eight wrong PINs, no release can be signed until a new key has
 been added by a commit, which needs a new token in your hand. The
-installer and the list lose nothing by that; it costs days.
+installer and the list lose nothing by that; it costs days, and a
+security update would wait for them.
 
 When the second token arrives, do parts A3 to C with it, with `token2`
 in place of `token1` in every file name and
@@ -544,7 +566,7 @@ So that you know how much to trust each part of this page.
 - **Not run by the author:** every command with a YubiKey in it, every
   command on FreeBSD, and `publish-release` signing with a token's key
   file. Its signing line is the same for a key file, which is how every
-  release so far was signed. The PIN rules in step B2 are those of the
+  release before 0.22.7.24 was signed. The PIN rules in step B2 are those of the
   FIDO2 standard; `fido2-token -I` shows your token's own numbers.
 
 - **8 December 2026, the first time through, on the build machine:**
@@ -579,6 +601,17 @@ So that you know how much to trust each part of this page.
   installer accepts the release. Whether the rehearsal of step D2 was
   made, and whether any step differed from the page, is not recorded
   here.
+- **The same day, part E:** the key file's key was withdrawn and the
+  change merged, within the hour after the release was published. It
+  changed the seven files of step C2 and `revoked_keys`. On the main
+  branch `release-key list` shows the token's key alone under
+  `Accepted:` and the `Build machine key` under `Withdrawn:`, and finds
+  every copy in agreement. The main branch's `install.sh` was then run
+  on Linux, with stand-ins for `pkg` and `fetch`, on the files GitHub
+  serves: it verifies 0.22.7.24, and refuses 0.20.3.21 with
+  `the signature on the release manifest does not verify`. Whether the
+  key file itself was deleted from the build machine is not recorded
+  here. Part F is open: there is one token.
 
 Where a step does not go as written, correct the page in the same pull
 request.

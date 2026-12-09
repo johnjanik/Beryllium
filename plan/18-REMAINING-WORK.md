@@ -1156,9 +1156,20 @@ the run passed there.
 release, the signature verifies with the token's key and carries the
 token's record of a touch and the PIN, and the installer accepts it
 (plan/11 section 15). That is SIGNING.md's part D, and the date this
-section set is met. Still to do: withdraw the key file (part E), add
-the second token (part F), and publish the fingerprints somewhere the
-repository's credentials do not reach.
+section set is met.
+
+**The same day: the key file withdrawn, the older releases taken
+down.** The owner withdrew the key file's key within the hour after the
+release (part E), and the token's key is the one key the installer
+accepts: the main branch's installer verifies 0.22.7.24 as GitHub
+serves it and refuses 0.20.3.21. The releases up to 0.20.3.19 and their
+tags are no longer on GitHub, by the owner's decision, so the installer
+takes one release, 0.22.7.24. Two things in `install.sh` outlive the
+releases they were made for: the digest by which it knew 0.20.3.18, and
+`--allow-unsigned`, which still takes 0.20.3.20 or 0.20.3.21 by name on
+the checksum file alone (plan/11 section 16). Still to do: add the
+second token (part F), without which there is no spare, and publish the
+fingerprints somewhere the repository's credentials do not reach.
 
 **Transition.** From the first signed release, `latest` requires a
 signature. An older tag installs only with `--release TAG
@@ -1233,6 +1244,11 @@ As of 12 November 2026: the first two hold, with 0.20.3.19. The
 fingerprint is in the repository, the manual page and the release notes,
 and nowhere outside GitHub yet; the hardware tokens have not signed a
 release. README item 5 stays until both are done.
+
+As of 9 December 2026: a hardware token has signed a release,
+0.22.7.24, and the key file is withdrawn. The fingerprint is still
+nowhere outside GitHub, and the second token is to come. README item 5
+stays until both are done.
 
 ## 6. Assurance
 
@@ -1600,8 +1616,10 @@ code waiting to be written:
   whether anything is still refused a renderer (the trap report).
 - *Machines.* A Mesa machine for item 1's last question; FreeBSD 14 and
   15 for the standalone tests and for packages.
-- *The owner's own.* The two hardware tokens before 1 January 2027, and
-  the fingerprint somewhere outside GitHub (item 5).
+- *The owner's own.* The second hardware token (the first has signed
+  0.22.7.24, and the key file is withdrawn since 9 December 2026, so
+  there is no spare), and the fingerprint somewhere outside GitHub
+  (item 5).
 - *Larger work that is not scheduled.* The network service's broker
   (4.2 tier 4); the review records for the 217 imported patches on
   security paths (6.2); the allocator spikes (6.3), each of which

@@ -208,9 +208,10 @@ maintainer files it there.
 
 ## Verifying a release
 
-- Releases are signed from 0.20.3.19 on, with a key that is not on
-  GitHub. A release carries `RELEASE`, which names it (version, tag,
-  commit, date) and lists the SHA-256 of each of its files, and
+- Releases are signed with a key that is not on GitHub. From 0.22.7.24
+  the key is held in a hardware token. A release carries `RELEASE`,
+  which names it (version, tag, commit, date) and lists the SHA-256 of
+  each of its files, and
   `RELEASE.sig`, the signature of that file. `install.sh` verifies the
   signature, then that the release is the one asked for and not older
   than the one installed, then the package's digest and version, before
@@ -223,11 +224,24 @@ maintainer files it there.
 - What signing does not cover: whoever can change this repository's main
   branch can change the installer and the key list together, and a
   compromised build machine builds a package that is then signed.
-  Releases up to 0.20.3.18 are not signed: the installer installs one
-  only by name and with `--allow-unsigned`, against its checksum file.
-  The exception is 0.20.3.18 itself, whose package the installer knows by
-  its SHA-256: it installs by name without that switch, and only that
-  package. Nothing unsigned is taken as the latest release.
+- Which releases the installer takes: 0.22.7.24, the first release
+  signed with the token's key, and what follows it. 0.20.3.19 to
+  0.20.3.21 were signed with a key file on the build machine. That key
+  was withdrawn on 9 December 2026, and the installer refuses a release
+  signed with it. 0.20.3.20 and 0.20.3.21 are still on GitHub.
+  0.20.3.19 is not, and neither are the releases before it, which were
+  not signed.
+- One option of the installer skips the signature check:
+  `--allow-unsigned`, which goes only with `--release TAG` and never
+  with the latest release. It was made for the releases from before
+  signing began. It takes the named release on the checksum file
+  published beside it and nothing more, and prints that it does. Of the
+  releases left on GitHub it reaches 0.20.3.20 and 0.20.3.21, and it
+  takes them although their key is withdrawn. Install neither (see
+  [Past notices](#past-notices)). The installer also still carries the
+  SHA-256 of the package of 0.20.3.18, the last unsigned release, which
+  it took by name without that option; with that release gone from
+  GitHub the digest matches nothing.
 - Every package carries `/usr/local/share/beryllium/BUILD-MANIFEST.json`,
   also published with the release: the version, the Chromium and Helium
   versions, the imported FreeBSD patch set and the SHA-256 of every
@@ -245,12 +259,22 @@ All sign under the name `release@beryllium`:
 - `SHA256:bNW/rhVdAwEqBmetjxyR9PUuGoscxCt+xWqMiKMOKs8`: YubiKey 5C NFC, token 1 (ED25519-SK, a hardware token). Accepted from 7 December 2026.
 <!-- release-keys: end -->
 
-A key that is a file can be copied by code running as the maintainer on
-the build machine, so it is accepted for a stated time only. A hardware
-token's key cannot leave the token, and each signature needs the token,
-its PIN and a touch. The same fingerprints are in the manual page
-installed with the package (`man beryllium`), and the notes of each
-release name the key that signed it; compare them.
+A hardware token's key cannot leave the token, and each signature needs
+the token, its PIN and a touch. A key that is a file can be copied by
+code running as the maintainer on the build machine. The first three
+signed releases, 0.20.3.19 to 0.20.3.21, were signed with such a file
+(`SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`). It was accepted
+until 1 January 2027 at the latest, and was withdrawn on 9 December
+2026, the day the first release signed with the token was out: the
+installer refuses every signature made with it. There is one token so
+far. Until a second is on the list, losing it means no release can be
+signed before a new key has been added here.
+
+The same fingerprints are in the manual page installed with the package
+(`man beryllium`), and the notes of each release name the key that
+signed it; compare them. The manual page of 0.22.7.24 was built before
+the withdrawal and still names the key file's key, as accepted until
+1 January 2027. The list here is the one in force.
 - The design, with what was tried against it, is in
   [plan/18](plan/18-REMAINING-WORK.md) section 5 (review finding BER-06
   of [plan/16](plan/16-ADVERSARIAL-REVIEW-2026-11-07.md)).

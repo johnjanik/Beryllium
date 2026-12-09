@@ -35,6 +35,13 @@ and Helium 0.22.7. It is a security update: if you run 0.20.3.21 or an
 earlier release, install this one
 ([New in 0.22.7.24](#new-in-022724-since-020321)).
 
+It is the one release to install, and the one the installer takes. The
+releases up to 0.20.3.19 are no longer on GitHub. 0.20.3.20 and
+0.20.3.21 are still there; the key that signed them was withdrawn on
+9 December 2026, and the installer refuses them ([Install](#install)).
+The notes on the older releases, further down, are kept as the record
+of what was done and when.
+
 - **Packages:** FreeBSD 16.0-CURRENT, amd64. Other FreeBSD versions: build from source (below).
 - **Checked on:** FreeBSD 16.0-CURRENT, NVIDIA GeForce RTX 5090 Laptop GPU (driver 595.99.02), KDE Plasma on Wayland. On the package of 0.22.7.24 the test suite passes in two runs, one without the renderer lockdown and one with it (9 December 2026): 35 tests passed in the first and 42 in the second, and none failed. In the run without the lockdown, two tests that read the renderers' descriptors did not run, because the machine was not letting `procstat` read processes at the time; both passed in the lockdown run. YouTube was not part of these runs (see [Known issues](#known-issues)).
 - **Works:** browsing; video playback in every format the suite tests (H.264, VP9 and AV1 with AAC and Opus, as files and through Media Source); WebGL; text in Chinese, Japanese, Korean and emoji, with the fonts the package brings; the toolbar in all of Helium's layouts; Beryllium's own name, logo and icons, `beryllium://` pages and profile folder.
@@ -137,9 +144,12 @@ In the repository since 0.20.3.21, and not part of the package:
   step by step procedures for moving to a new Chromium and for signing
   a release with a hardware token, and `freebsd/tools/release-key`
   keeps the release keys equal in every place that names them;
-- the first hardware token's key is among the keys the installer
-  accepts ([freebsd/release-keys](freebsd/release-keys/README.md)).
-  Each release's notes name the key that signed it.
+- the first hardware token's key is the one key the installer accepts
+  ([freebsd/release-keys](freebsd/release-keys/README.md)). It is in
+  the installer since 8 December 2026. The key file that signed the
+  releases before this one was withdrawn on 9 December, once this
+  release was out and checked. Each release's notes name the key that
+  signed it.
 
 It is the fourth signed release, and the first signed with a hardware
 token: the key cannot be copied off the token, and each signature needs
@@ -251,9 +261,10 @@ stand-ins for `pkg` and `fetch`. On the build machine the release tool
 runs the installer's checks on the files before it uploads them, and
 publishes nothing that fails.
 
-The signing key was then a file on the build machine. That key stops
-being accepted on 1 January 2027; from 0.22.7.24 releases are signed
-with a hardware token (see [Still to finish](#still-to-finish)).
+The signing key was then a file on the build machine. That key was
+withdrawn on 9 December 2026, and the installer no longer accepts the
+releases it signed, 0.20.3.19 to 0.20.3.21. From 0.22.7.24 releases are
+signed with a hardware token (see [Still to finish](#still-to-finish)).
 
 ### New in 0.20.3.18 (since 0.20.3.17)
 
@@ -577,13 +588,13 @@ measured again on 0.22.7.24, it says so.
    release tool signs and refuses to publish unsigned, `install.sh`
    verifies before it installs, and the first signed release verifies as
    GitHub serves it. 0.22.7.24 (9 December 2026) is the first release
-   signed with a hardware token; the token's key is accepted beside the
-   key file since 7 December. The key file stops being accepted on 1
-   January 2027, and with it the releases it signed, 0.20.3.20 and
-   0.20.3.21 among them. Still to do: withdraw the key file, add the
-   second token, and publish the fingerprints somewhere this
-   repository's credentials do not reach. After that, a signed
-   package repository, so that `pkg upgrade` updates Beryllium.
+   signed with a hardware token. The key file that signed 0.20.3.19 to
+   0.20.3.21 was withdrawn the same day: the token's key is the one key
+   the installer accepts, and it refuses those three releases. Still to
+   do: add the second token, since with one there is no spare, and
+   publish the fingerprints somewhere this repository's credentials do
+   not reach. After that, a signed package repository, so that
+   `pkg upgrade` updates Beryllium.
 6. **Assurance.** A FreeBSD test machine for CI, review records for the
    223 imported FreeBSD patches on security paths, and the allocator
    hardening flags the review named as the main deficit.
@@ -630,7 +641,8 @@ emoji (about 215 MB, shared with the rest of the desktop).
 `sh install.sh` again when a new release is out; there is no in-browser
 updater.
 
-Releases are signed from 0.20.3.19 on, with a key that is not on GitHub.
+Releases are signed with a key that is not on GitHub: it is held in a
+hardware token, and each signature needs the token, its PIN and a touch.
 The installer verifies the signature, that the release is the one asked
 for and not older than the one installed, and the package's digest, and
 installs nothing that fails. The keys it accepts, by fingerprint:
@@ -642,11 +654,28 @@ installs nothing that fails. The keys it accepts, by fingerprint:
 The same fingerprints are in [SECURITY.md](SECURITY.md) and in
 `man beryllium`, each release's notes name the key that signed it, and
 [freebsd/release-keys](freebsd/release-keys/README.md) says how to check a
-release by hand. 0.20.3.18, the release before signing began, is not
-signed: the installer knows its package by its SHA-256 and installs that
-package, and no other, when asked for it by name
-(`sh install.sh --release v0.20.3.18`). The latest release has to be
-signed.
+release by hand. The manual page installed with 0.22.7.24 was built
+before the key file was withdrawn and still names its key, as accepted
+until 1 January 2027. It is not: the list above is the one in force.
+
+0.22.7.24 is the first release signed with a key on that list, and so
+the one release the installer takes. The releases before it:
+
+- 0.20.3.19 and every earlier release are no longer on GitHub. Asked for
+  one by name, the installer finds no release.
+- 0.20.3.20 and 0.20.3.21 are still on GitHub. They were signed with a
+  key file, which was withdrawn on 9 December 2026, and the installer
+  refuses them: `the signature on the release manifest does not verify`.
+  Install neither: both lack the fix for a browser bug that is being
+  used in attacks ([SECURITY.md](SECURITY.md#past-notices)).
+
+One option of the installer skips the signature check for a release
+asked for by name, `--allow-unsigned`. It was made for the releases from
+before signing began, and none of those is left; what it still does is
+said in [SECURITY.md](SECURITY.md#verifying-a-release).
+
+A Beryllium that is already installed is not touched by any of this. It
+goes on running, and `sh install.sh` updates it to the current release.
 
 Beryllium needs `kern.ipc.shm_allow_removed=1`. The installer offers to
 set it, and the launcher will not start the browser without it.
@@ -907,12 +936,12 @@ What differs:
 
 | Layer | Purpose |
 |---|---|
-| **Capsicum renderer sandbox** | Every renderer enters capability mode with an audited, rights-limited set of file descriptors: no path access, no direct network sockets, no access to other processes. Sandbox setup failure is fatal in production builds. This is the central milestone; 0.20.3.21 has the lockdown as an opt-in whose tests pass, and not yet on by default. |
+| **Capsicum renderer sandbox** | Every renderer enters capability mode with an audited, rights-limited set of file descriptors: no path access, no direct network sockets, no access to other processes. Sandbox setup failure is fatal in production builds. This is the central milestone; 0.22.7.24 has the lockdown as an opt-in whose tests pass, and not yet on by default. |
 | **Per-process policies** | Separate confinement for PDF, print, audio, network, GPU and media utility processes, each with its own tests or a published risk statement. |
 | **Process hardening** | Tracing disabled, no privilege gain, calibrated resource limits per process type. |
 | **Optional jail profile** | An administrator-managed whole-browser jail as an outer perimeter. Never a substitute for the renderer sandbox and never installed automatically. |
 | **Resource profiles** | Measured `rctl` rule sets for jail deployments. |
-| **Kernel-attested status** | Status pages report what the kernel says about each process, which you can check yourself with `procstat`. In this release: `beryllium://gpu` reports the GPU process's real state, and `beryllium://sandbox` lists every process with the kernel's answer; a renderer that is still starting is not yet told apart there. |
+| **Kernel-attested status** | Status pages report what the kernel says about each process, which you can check yourself with `procstat`. In this release: `beryllium://gpu` reports the GPU process's real state, and `beryllium://sandbox` lists every process with the kernel's answer, with a renderer that is still starting counted apart, and has a statement for each kind of process that is not confined. |
 | **MAC module study** | An optional, administrator-loaded policy that narrows what sandboxed processes can reach in the kernel. Not required for a first release. |
 
 ## Roadmap
@@ -921,11 +950,11 @@ What differs:
 |---|---|---|
 | 0. Baseline | Reproduce the FreeBSD Chromium build and record what is actually sandboxed | mostly done; the per-process baseline of the stock Chromium remains |
 | 1. Native build | `www/beryllium` builds and runs on FreeBSD with the inherited privacy behaviour and no false sandbox claims | in progress: packages build and run |
-| 2. Capsicum renderer | Renderers confined in capability mode and verified by tests | in progress: in 0.20.3.21, clean descriptors at launch, anonymous shared memory, no swap file, an opt-in lockdown with least rights on every descriptor, admission by place and shape, the browser and the other processes that connect to a renderer cutting what they send it, a single thread at the lockdown, the browser asking the kernel about each renderer and ending one that is not confined, and a test suite that is a gate and passes; still to come, holding back what the browser sends until the kernel has answered, the last refused call, and then on by default |
+| 2. Capsicum renderer | Renderers confined in capability mode and verified by tests | in progress: in 0.22.7.24, clean descriptors at launch, anonymous shared memory, no swap file, an opt-in lockdown with least rights on every descriptor, admission by place and shape, the browser and the other processes that connect to a renderer cutting what they send it, a single thread at the lockdown, the browser sending a renderer nothing until the kernel says it is confined and ending one that is not, no call refused after the lockdown in the run made, and a test suite that is a gate and passes; still to come, 100 passing runs in a row with the lockdown on and the rest of item 3 under [Still to finish](#still-to-finish), and then on by default |
 | 3. Other processes | Utility, audio, network and GPU policies | planned |
 | 4. Jail and resources | Optional jail profile and measured resource limits | planned |
 | 5. MAC module study | Decision memo, prototype if justified | planned |
-| 6. Release engineering | Signed packages, CI, and a maintenance process another person can follow | started (CI, installer, test suite, build manifests checked before publishing, releases signed from 0.20.3.19); a signed package repository is still to come |
+| 6. Release engineering | Signed packages, CI, and a maintenance process another person can follow | started (CI, installer, test suite, build manifests checked before publishing, releases signed, from 0.22.7.24 with a hardware token); a signed package repository is still to come |
 
 Every feature the project must implement, build and test, with its status,
 is in the [feature matrix](plan/13-FEATURE-MATRIX.md). Details are in the
@@ -949,7 +978,7 @@ edited; Beryllium's changes are separate patches applied after it.
 
 | Path | Contents |
 |---|---|
-| `helium/` | Submodule: [imputnet/helium](https://github.com/imputnet/helium) at release tag `0.22.7`, commit `9182fe6c` (Chromium 158.0.8127.107). The current release, 0.20.3.21, was built from tag `0.20.3`, commit `2f81b9ca` (Chromium 156.0.8078.79) |
+| `helium/` | Submodule: [imputnet/helium](https://github.com/imputnet/helium) at release tag `0.22.7`, commit `9182fe6c` (Chromium 158.0.8127.107). The current release, 0.22.7.24, is built from it |
 | `patches/` | Beryllium's patches, applied after the upstream series: branding, FreeBSD platform fixes, security, and interface fixes |
 | `flags.freebsd.gn` | FreeBSD build flags appended to the upstream `flags.gn` |
 | `freebsd/ports/` | The Poudriere port, with the imported FreeBSD Chromium patch set |
