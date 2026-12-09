@@ -8,7 +8,7 @@ Google's official Chromium `-lite` tarball, the imported FreeBSD patch set
 
 Status: **builds and runs** up to 0.20.3.22. The 16.0-CURRENT build of
 3 November 2026 was the first release, v0.20.3.1-1, which like every
-release up to 0.20.3.19 is no longer on GitHub; what works and what is
+release before 0.22.7.24 is no longer on GitHub; what works and what is
 tested is in `plan/13-FEATURE-MATRIX.md`.
 
 The port is at **0.22.7.24**: Helium 0.22.7 on Chromium 158.0.8127.107,

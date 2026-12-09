@@ -82,7 +82,9 @@ published on 29 October 2026. Every earlier release lacks them too.
   reach. Assume it does not.
 
 **What to do.** Update to 0.22.7.24 or a later release. 0.20.3.21 was
-not patched: as the table above says, a fix ships as a new release.
+not patched: as the table above says, a fix ships as a new release. It
+and every earlier release were taken down from GitHub on 9 December
+2026.
 Until you have updated, do not open web pages you do not trust in
 0.20.3.21 or an earlier release. The experimental renderer lockdown
 (`--enable-features=BerylliumCapsicumRenderer`, described in the
@@ -225,23 +227,21 @@ maintainer files it there.
   branch can change the installer and the key list together, and a
   compromised build machine builds a package that is then signed.
 - Which releases the installer takes: 0.22.7.24, the first release
-  signed with the token's key, and what follows it. 0.20.3.19 to
-  0.20.3.21 were signed with a key file on the build machine. That key
-  was withdrawn on 9 December 2026, and the installer refuses a release
-  signed with it. 0.20.3.20 and 0.20.3.21 are still on GitHub.
-  0.20.3.19 is not, and neither are the releases before it, which were
-  not signed.
+  signed with a hardware token's key, and what follows it. Every
+  release before it was taken down from GitHub on 9 December 2026.
+  0.20.3.19 to 0.20.3.21 were signed with a key file on the build
+  machine. That key was withdrawn the same day, and the installer
+  refuses a release signed with it, wherever a copy comes from. The
+  releases before those were not signed.
 - One option of the installer skips the signature check:
   `--allow-unsigned`, which goes only with `--release TAG` and never
-  with the latest release. It was made for the releases from before
-  signing began. It takes the named release on the checksum file
-  published beside it and nothing more, and prints that it does. Of the
-  releases left on GitHub it reaches 0.20.3.20 and 0.20.3.21, and it
-  takes them although their key is withdrawn. Install neither (see
-  [Past notices](#past-notices)). The installer also still carries the
-  SHA-256 of the package of 0.20.3.18, the last unsigned release, which
-  it took by name without that option; with that release gone from
-  GitHub the digest matches nothing.
+  with the latest release or with `--from`. It was made for the
+  releases from before signing began. It takes the named release from
+  GitHub on the checksum file published beside it and nothing more, and
+  prints that it does. No release is left on GitHub that needs it. The
+  installer also still carries the SHA-256 of the package of 0.20.3.18,
+  the last unsigned release, which it took by name without that option;
+  with that release gone the digest matches nothing.
 - Every package carries `/usr/local/share/beryllium/BUILD-MANIFEST.json`,
   also published with the release: the version, the Chromium and Helium
   versions, the imported FreeBSD patch set and the SHA-256 of every
@@ -266,9 +266,10 @@ signed releases, 0.20.3.19 to 0.20.3.21, were signed with such a file
 (`SHA256:WqmnUvCQV4s8rrrKuaM7zov/qa8jzHgTPQPfkJI99lc`). It was accepted
 until 1 January 2027 at the latest, and was withdrawn on 9 December
 2026, the day the first release signed with the token was out: the
-installer refuses every signature made with it. There is one token so
-far. Until a second is on the list, losing it means no release can be
-signed before a new key has been added here.
+installer refuses every signature made with it. Two tokens are meant to
+be on the list above, one of them kept elsewhere as a spare: while there
+is one, losing it means no release can be signed before a new key has
+been added here.
 
 The same fingerprints are in the manual page installed with the package
 (`man beryllium`), and the notes of each release name the key that

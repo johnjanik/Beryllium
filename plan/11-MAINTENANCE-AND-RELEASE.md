@@ -728,8 +728,7 @@ rule, which has now been seen to work on FreeBSD by hand.
 
 ## 16. The key file withdrawn, the older releases taken down (9 December 2026)
 
-Two things the owner did the day 0.22.7.24 was published, and what they
-leave.
+What the owner did the day 0.22.7.24 was published, and what it leaves.
 
 **The key file.** Its key was withdrawn with `release-key withdraw`
 and the change merged within the hour after the release (SIGNING.md's
@@ -744,13 +743,17 @@ files GitHub serves:
 - refuses 0.20.3.21: `the signature on the release manifest does not
   verify`. 0.20.3.20 was signed with the same key.
 
-**The older releases.** The releases up to 0.20.3.19 are no longer on
-GitHub, and neither are their tags. The owner took them down on
-purpose. Three releases and three tags are left: `v0.22.7.24`,
-`v0.20.3.21` and `v0.20.3.20`. Asked for one that is gone, the
-installer says it finds no published release and installs nothing.
-The commits those releases were built from are in the history of the
-main branch as before.
+**The older releases.** The owner took every release before 0.22.7.24
+down from GitHub, on purpose: none was signed with a hardware token.
+The releases up to 0.20.3.19 went first, with their tags. 0.20.3.20 and
+0.20.3.21 followed in the afternoon; their tags, `v0.20.3.20` and
+`v0.20.3.21`, were still in the repository when this was written, with
+no release behind them. `v0.22.7.24` is the one release. Asked for one
+that is gone, the installer says it finds no published release and
+installs nothing. The commits those releases were built from are in the
+history of the main branch as before. The notes on the older releases
+were taken out of the README the same day; they are in its history
+(commit `b44fb31` has them).
 
 **So the installer takes one release, 0.22.7.24.** A Beryllium that is
 installed already is not touched: it runs on, and `sh install.sh`
@@ -765,14 +768,13 @@ updates it.
   checksum file beside it and checks no signature. It does not look at
   whether the release has one. Tried on a release signed with a key the
   installer does not accept: refused without the option, taken with it,
-  under the line `NOT VERIFIED BY SIGNATURE`. Of what is on GitHub it
-  reaches 0.20.3.20 and 0.20.3.21, and so it is the one way left to
-  install either with the installer. Both lack the fix for
-  CVE-2026-125350.
+  under the line `NOT VERIFIED BY SIGNATURE`. While 0.20.3.20 and
+  0.20.3.21 were on GitHub it was the one way left to install either
+  with the installer. With them gone it reaches no release that needs
+  it.
 
-Neither was changed here. Whether the option goes, and whether the two
-old releases stay on GitHub, are the owner's to decide; SECURITY.md
-says what the option does.
+Neither was changed here. Whether the option goes is the owner's to
+decide; SECURITY.md says what it does.
 
 **`publish-release` and the key file.** Without `--key` the tool
 signed with `~/.ssh/beryllium-release`, the key file. After the
@@ -789,14 +791,29 @@ that token without first asking whether the key is its own
 key may cost the plugged-in token one of its eight tries. Three tests
 cover the choice, and five deliberate faults in it were each caught.
 
-And the manual page inside the package of 0.22.7.24 was built before
-the withdrawal: it names the key file's key as accepted until 1 January
-2027. The page says its list is that of its release and points to the
-repository for the list in force; README and SECURITY.md say so too.
-The next package carries the page as it is now.
+**The manual pages.** The page inside the package of 0.22.7.24 was
+built before the withdrawal: it names the key file's key as accepted
+until 1 January 2027. The page says its list is that of its release and
+points to the repository for the list in force; README and SECURITY.md
+say so too. Both pages also dated what 0.22.7.24 brought from
+"0.20.3.22", the test build of 16 November that was never released.
+Corrected in the repository the same day: the pages name 0.22.7.24,
+say that releases are signed with a hardware token and that the
+earlier ones are withdrawn, and `beryllium-sandbox(7)` names the font
+configuration among what a renderer reads before its lockdown. A
+package cannot be changed after it is signed, so the corrected pages
+reach users with the next package. Publishing one for the pages alone
+would mean a full build and a new revision; the next update
+(Chromium 159) brings them anyway.
 
-**Open:** the second token (SIGNING.md's part F). With one token and no
-key file, a lost or locked token means no release, a security update
+**The second token** (SIGNING.md's part F) was rehearsed with a
+stand-in key on the main branch as it stood that afternoon:
+`release-key add` changed the same seven files, the unit tests passed,
+and so did the checks of the port, the key lists, the manual pages and
+the feature matrix. The steps with the real token are the owner's.
+
+**Open:** the second token until its key is merged. With one token and
+no key file, a lost or locked token means no release, a security update
 included, until a new token's key has been added by a commit. And the
 fingerprints published somewhere this repository's credentials do not
 reach.

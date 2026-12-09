@@ -36,9 +36,11 @@ earlier release, install this one
 ([New in 0.22.7.24](#new-in-022724-since-020321)).
 
 It is the one release to install, and the one the installer takes. The
-releases up to 0.20.3.19 are no longer on GitHub; the key that signed them was withdrawn on
-9 December 2026, and the installer refuses them ([Install](#install)).
-The notes on the older releases have been removed as these releases were not signed with hardware encryption keys. 
+releases before it are no longer on GitHub: none of them was signed with
+a hardware token. The last three were signed with a key file, which was
+withdrawn on 9 December 2026, and the ones before those were not signed
+([Install](#install)). The notes on the older releases have been removed
+for the same reason.
 
 - **Packages:** FreeBSD 16.0-CURRENT, amd64. Other FreeBSD versions: build from source (below).
 - **Checked on:** FreeBSD 16.0-CURRENT, NVIDIA GeForce RTX 5090 Laptop GPU (driver 595.99.02), KDE Plasma on Wayland. On the package of 0.22.7.24 the test suite passes in two runs, one without the renderer lockdown and one with it (9 December 2026): 35 tests passed in the first and 42 in the second, and none failed. In the run without the lockdown, two tests that read the renderers' descriptors did not run, because the machine was not letting `procstat` read processes at the time; both passed in the lockdown run. YouTube was not part of these runs (see [Known issues](#known-issues)).
@@ -142,12 +144,12 @@ In the repository since 0.20.3.21, and not part of the package:
   step by step procedures for moving to a new Chromium and for signing
   a release with a hardware token, and `freebsd/tools/release-key`
   keeps the release keys equal in every place that names them;
-- the first hardware token's key is the one key the installer accepts
-  ([freebsd/release-keys](freebsd/release-keys/README.md)). It is in
-  the installer since 8 December 2026. The key file that signed the
-  releases before this one was withdrawn on 9 December, once this
-  release was out and checked. Each release's notes name the key that
-  signed it.
+- the installer accepts hardware tokens' keys and no others
+  ([freebsd/release-keys](freebsd/release-keys/README.md)). The first
+  token's key is in the installer since 8 December 2026. The key file
+  that signed the releases before this one was withdrawn on 9 December,
+  once this release was out and checked, and those releases were taken
+  down from GitHub. Each release's notes name the key that signed it.
 
 It is the fourth signed release, and the first signed with a hardware
 token: the key cannot be copied off the token, and each signature needs
@@ -587,12 +589,12 @@ measured again on 0.22.7.24, it says so.
    verifies before it installs, and the first signed release verifies as
    GitHub serves it. 0.22.7.24 (9 December 2026) is the first release
    signed with a hardware token. The key file that signed 0.20.3.19 to
-   0.20.3.21 was withdrawn the same day: the token's key is the one key
-   the installer accepts, and it refuses those three releases. Still to
-   do: add the second token, since with one there is no spare, and
-   publish the fingerprints somewhere this repository's credentials do
-   not reach. After that, a signed package repository, so that
-   `pkg upgrade` updates Beryllium.
+   0.20.3.21 was withdrawn the same day, and every release before
+   0.22.7.24 was taken down from GitHub: the installer accepts hardware
+   tokens' keys and no others. Still to do: add the second token, since
+   with one there is no spare, and publish the fingerprints somewhere
+   this repository's credentials do not reach. After that, a signed
+   package repository, so that `pkg upgrade` updates Beryllium.
 6. **Assurance.** A FreeBSD test machine for CI, review records for the
    223 imported FreeBSD patches on security paths, and the allocator
    hardening flags the review named as the main deficit.
@@ -656,24 +658,22 @@ release by hand. The manual page installed with 0.22.7.24 was built
 before the key file was withdrawn and still names its key, as accepted
 until 1 January 2027. It is not: the list above is the one in force.
 
-0.22.7.24 is the first release signed with a key on that list, and so
-the one release the installer takes. The releases before it:
+0.22.7.24 is the first release signed with a key on that list, and the
+one release the installer takes. The releases before it are no longer on
+GitHub: asked for one by name, the installer finds no release. The last
+three, 0.20.3.19 to 0.20.3.21, were signed with a key file that was
+withdrawn on 9 December 2026, so the installer also refuses a copy of
+one kept somewhere else. The ones before those were not signed.
 
-- 0.20.3.19 and every earlier release are no longer on GitHub. Asked for
-  one by name, the installer finds no release.
-- 0.20.3.20 and 0.20.3.21 are still on GitHub. They were signed with a
-  key file, which was withdrawn on 9 December 2026, and the installer
-  refuses them: `the signature on the release manifest does not verify`.
-  Install neither: both lack the fix for a browser bug that is being
-  used in attacks ([SECURITY.md](SECURITY.md#past-notices)).
+An older Beryllium that is already installed is not touched by any of
+this: it goes on running. Update it with `sh install.sh`. Every release
+before 0.22.7.24 lacks the fix for a browser bug that is being used in
+attacks ([SECURITY.md](SECURITY.md#past-notices)).
 
-One option of the installer skips the signature check for a release
-asked for by name, `--allow-unsigned`. It was made for the releases from
-before signing began, and none of those is left; what it still does is
-said in [SECURITY.md](SECURITY.md#verifying-a-release).
-
-A Beryllium that is already installed is not touched by any of this. It
-goes on running, and `sh install.sh` updates it to the current release.
+The installer still has an option from the time before signing,
+`--allow-unsigned`, which takes a release asked for by name on its
+checksum file alone. No release is left that needs it
+([SECURITY.md](SECURITY.md#verifying-a-release)).
 
 Beryllium needs `kern.ipc.shm_allow_removed=1`. The installer offers to
 set it, and the launcher will not start the browser without it.

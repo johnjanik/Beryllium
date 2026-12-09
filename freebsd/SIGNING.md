@@ -8,9 +8,9 @@ the four lines that stood under "When the hardware tokens arrive" in
 Parts A to E were done with the first token: its key is on the main
 branch since 8 December 2026, 0.22.7.24 was signed with it and
 published on 9 December, and the key file was withdrawn the same day.
-The token's key is now the one key users' installers accept. Part F,
-the second token, has not been done. How far each part was tried is
-said at the end, under
+Users' installers now accept hardware tokens' keys and no others. Part
+F, the second token, is the one part not recorded as done here. How far
+each part was tried is said at the end, under
 [What was run, and where](#what-was-run-and-where). Read that once.
 
 ## 1. What changes
@@ -481,13 +481,12 @@ Check, after the merge and in the directory of step D4:
 fetch -o install.sh https://raw.githubusercontent.com/johnjanik/Beryllium/main/install.sh && sh install.sh --verify-only
 ```
 
-still ends with `Verified:`, and
-
-```sh
-sh install.sh --verify-only --release v0.20.3.21
-```
-
-is refused: `the signature on the release manifest does not verify`.
+still ends with `Verified:`. A release the withdrawn key signed is
+refused with `the signature on the release manifest does not verify`.
+That was seen for 0.20.3.21 while it was still on GitHub. The releases
+the key file signed were taken down the same day, so asking for one by
+name (`--release v0.20.3.21`) now ends with
+`no published Beryllium release found`.
 
 ## F. The second token
 
@@ -502,6 +501,20 @@ When the second token arrives, do parts A3 to C with it, with `token2`
 in place of `token1` in every file name and
 `--name "YubiKey 5C NFC, token 2"`. Give it a PIN of its own. Then keep
 it somewhere else. Either token can then sign a release.
+
+Three things differ from the first time:
+
+- Have the second token alone in a port while you make its key. With
+  one token plugged in there is no question which one answers.
+- In step B5 sign a new scratch file, `trial2.txt`, so that the first
+  token's trial signature is not in the way. In part C the branch is
+  `add-token2` and the commit message
+  `Release keys: accept the second hardware token`.
+- Afterwards the key files of both tokens are in `~/.ssh`, and
+  `publish-release` asks which to use when none is named (step D2).
+  Name the file each time, set `BERYLLIUM_RELEASE_KEY` to the token
+  you sign with (step D5), or keep the spare's three files with the
+  spare and off the build machine.
 
 If a token is lost or you think someone else has had it:
 
@@ -626,7 +639,15 @@ So that you know how much to trust each part of this page.
   serves: it verifies 0.22.7.24, and refuses 0.20.3.21 with
   `the signature on the release manifest does not verify`. Whether the
   key file itself was deleted from the build machine is not recorded
-  here. Part F is open: there is one token.
+  here.
+- **Later that day:** the owner took the last two older releases,
+  0.20.3.20 and 0.20.3.21, down from GitHub as well, so 0.22.7.24 is
+  the one release there. `publish-release` was changed to find the
+  accepted key file by itself (step D2). And part F was rehearsed on
+  Linux with a stand-in for a second token: `release-key add` changed
+  the seven files of step C2, `release-key list` showed two keys under
+  `Accepted:`, and the unit tests and the repository's checks passed.
+  The steps with the real token are the owner's.
 
 Where a step does not go as written, correct the page in the same pull
 request.

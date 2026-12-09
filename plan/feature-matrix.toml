@@ -6,7 +6,7 @@
 
 [meta]
 as_of = "2026-12-09"
-release = "v0.20.3.21"
+release = "v0.22.7.24"
 next_phase = 2
 
 [meta.intro]
@@ -2215,7 +2215,7 @@ implemented = "todo"
 built = "no"
 tested = "none"
 source = ["plan/11-MAINTENANCE-AND-RELEASE.md §5", "helium-freebsd-security-port-spec.md §11.3"]
-notes = "Until 0.20.3.18: SHA256SUMS over HTTPS, checked by install.sh; from 7 Nov 2026 publish-release binds the package to the source commit through its build manifest (R-REL-01). Written 12 Nov 2026 (plan/18 section 5, review finding BER-06): each release carries a manifest, RELEASE, naming it and listing its files' SHA-256, signed with an SSH key that is not on GitHub (ssh-keygen -Y sign, namespace beryllium-release); install.sh verifies the signature against the keys it carries (freebsd/release-keys), then the tag, the version, against a downgrade, and the digest; publish-release refuses to publish unsigned and verifies with the installer before and after uploading; freebsd/tools/tests/test_install_sh.py has every refusal as a test with real signatures. The first signed release is 0.20.3.19, published 12 Nov 2026: its signature verifies against the keys in the repository and the package GitHub serves has the digest the signed manifest lists (plan/18 section 5.1). Since then install.sh takes nothing unsigned as the latest release. The key was a file on the build machine until 0.22.7.24 (9 Dec 2026), the first release signed with a hardware token. The key file was withdrawn that day: the token's key is the one key the installer accepts, and it refuses 0.20.3.19 to 0.20.3.21. The releases up to 0.20.3.19 are no longer on GitHub, so the installer takes one release, 0.22.7.24; its --allow-unsigned option still takes 0.20.3.20 or 0.20.3.21 by name on the checksum file alone (plan/11 section 16). This row, a signed pkg repository, is the stage after that and is not started."
+notes = "Until 0.20.3.18: SHA256SUMS over HTTPS, checked by install.sh; from 7 Nov 2026 publish-release binds the package to the source commit through its build manifest (R-REL-01). Written 12 Nov 2026 (plan/18 section 5, review finding BER-06): each release carries a manifest, RELEASE, naming it and listing its files' SHA-256, signed with an SSH key that is not on GitHub (ssh-keygen -Y sign, namespace beryllium-release); install.sh verifies the signature against the keys it carries (freebsd/release-keys), then the tag, the version, against a downgrade, and the digest; publish-release refuses to publish unsigned and verifies with the installer before and after uploading; freebsd/tools/tests/test_install_sh.py has every refusal as a test with real signatures. The first signed release is 0.20.3.19, published 12 Nov 2026: its signature verifies against the keys in the repository and the package GitHub serves has the digest the signed manifest lists (plan/18 section 5.1). Since then install.sh takes nothing unsigned as the latest release. The key was a file on the build machine until 0.22.7.24 (9 Dec 2026), the first release signed with a hardware token. The key file was withdrawn that day: the token's key is the one key the installer accepts, and it refuses 0.20.3.19 to 0.20.3.21. Every release before 0.22.7.24 was taken down from GitHub that day, so the installer takes one release, 0.22.7.24, and no release is left that its --allow-unsigned option is needed for (plan/11 section 16). This row, a signed pkg repository, is the stage after that and is not started."
 
 [[feature]]
 id = "B-PKG-08"

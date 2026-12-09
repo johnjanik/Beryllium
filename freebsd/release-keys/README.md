@@ -33,13 +33,14 @@ which could read the file. That is why it was accepted until 1 January
 2027 at the latest, without anyone having to remove it, and why it was
 withdrawn sooner: on 9 December 2026, the day 0.22.7.24 was out and
 checked. **The installer refuses the releases the key file signed,
-0.20.3.19 to 0.20.3.21.** The token's key is the one key it accepts,
-and 0.22.7.24 the first release it takes.
+0.20.3.19 to 0.20.3.21,** and they and the unsigned releases before them
+were taken down from GitHub that day. The installer accepts hardware
+tokens' keys and no others, and 0.22.7.24 is the first release it takes.
 
-There is one token so far. If it is lost, breaks or locks, no release
-can be signed until a new token's key has been added here by a commit.
-A second token, kept somewhere else, is still to come
-([SIGNING.md](../SIGNING.md), part F).
+Two tokens are meant to be on the list, one of them kept somewhere else
+as a spare ([SIGNING.md](../SIGNING.md), part F). While there is one, a
+token that is lost, breaks or locks means that no release can be signed
+until a new token's key has been added here by a commit.
 
 A token's key cannot be read off the token. Each signature needs the
 token, its PIN, which the token itself checks, and a touch.
