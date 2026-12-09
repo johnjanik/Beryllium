@@ -718,13 +718,29 @@ When the suite passes:
    ```
 
    ```sh
-   for l in $(pkg query -F /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg '%B'); do [ -e /lib/$l ] || [ -e /usr/lib/$l ] || grep -qxF "$l" ~/beryllium-work/repo-libs || echo "$l"; done
+   pkg query -F /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg '%B' > ~/beryllium-work/needed-libs
+   ```
+
+   ```sh
+   wc -l ~/beryllium-work/repo-libs ~/beryllium-work/needed-libs
+   ```
+
+   Check: the first list has thousands of lines (11,182 on 9 December
+   2026) and the second has dozens. An empty list would make the next
+   command print nothing whatever the servers have.
+
+   ```sh
+   for l in $(cat ~/beryllium-work/needed-libs); do [ -e /lib/$l ] || [ -e /usr/lib/$l ] || grep -qxF "$l" ~/beryllium-work/repo-libs || echo "$l"; done
    ```
 
    Check: the last command prints nothing. A library it prints is one
    the servers do not offer yet. Nobody but you could install the
-   release, so wait a day and run the three commands again. Leave the
+   release, so wait a day and run the commands again. Leave the
    README and its security notice as they are until this check passes.
+
+   If `pkg update` asks whether to ignore a newer FreeBSD version for a
+   package, that is about your machine's own packages and not about
+   this check: the list of libraries is the same either way.
 2. In `README.md`, write the new release into the Status section and
    remove the security notice if one is there. In `SECURITY.md`, move
    the section "Known vulnerabilities in the latest release" under
