@@ -36,9 +36,11 @@ earlier release, install this one
 ([New in 0.22.7.24](#new-in-022724-since-020321)).
 
 It is the one release to install, and the one the installer takes. The
-releases up to 0.20.3.19 are no longer on GitHub; the key that signed them was withdrawn on
-9 December 2026, and the installer refuses them ([Install](#install)).
-The notes on the older releases have been removed as these releases were not signed with hardware encryption keys. 
+releases before it are no longer on GitHub: none of them was signed with
+a hardware token. The last three were signed with a key file, which was
+withdrawn on 9 December 2026, and the ones before those were not signed
+([Install](#install)). The notes on the older releases have been removed
+for the same reason.
 
 - **Packages:** FreeBSD 16.0-CURRENT, amd64. Other FreeBSD versions: build from source (below).
 - **Checked on:** FreeBSD 16.0-CURRENT, NVIDIA GeForce RTX 5090 Laptop GPU (driver 595.99.02), KDE Plasma on Wayland. On the package of 0.22.7.24 the test suite passes in two runs, one without the renderer lockdown and one with it (9 December 2026): 35 tests passed in the first and 42 in the second, and none failed. In the run without the lockdown, two tests that read the renderers' descriptors did not run, because the machine was not letting `procstat` read processes at the time; both passed in the lockdown run. YouTube was not part of these runs (see [Known issues](#known-issues)).
@@ -142,12 +144,12 @@ In the repository since 0.20.3.21, and not part of the package:
   step by step procedures for moving to a new Chromium and for signing
   a release with a hardware token, and `freebsd/tools/release-key`
   keeps the release keys equal in every place that names them;
-- the first hardware token's key is the one key the installer accepts
-  ([freebsd/release-keys](freebsd/release-keys/README.md)). It is in
-  the installer since 8 December 2026. The key file that signed the
-  releases before this one was withdrawn on 9 December, once this
-  release was out and checked. Each release's notes name the key that
-  signed it.
+- the installer accepts hardware tokens' keys and no others
+  ([freebsd/release-keys](freebsd/release-keys/README.md)). The first
+  token's key is in the installer since 8 December 2026. The key file
+  that signed the releases before this one was withdrawn on 9 December,
+  once this release was out and checked, and those releases were taken
+  down from GitHub. Each release's notes name the key that signed it.
 
 It is the fourth signed release, and the first signed with a hardware
 token: the key cannot be copied off the token, and each signature needs
@@ -169,242 +171,6 @@ was published (9 December 2026):
 - every one of the 65 libraries the package needs is either in the
   base system (8) or provided by a package in FreeBSD's catalogue for
   16.0-CURRENT of 7 December 2026 (57), sndio 1.11.0 among them.
-
-### New in 0.20.3.21 (since 0.20.3.20)
-
-Five patches, all in the sandbox work. Without the lockdown switched on,
-two things change: WebGPU is off, and `beryllium://sandbox` is a new
-page. The rest acts when the experimental renderer lockdown is on
-([below](#experimental-renderer-lockdown)).
-
-- **The browser asks the kernel about each renderer.** Until now the
-  browser took a renderer's own word that it had locked down. With the
-  lockdown on, the browser now asks the kernel whether each renderer is
-  in capability mode when the renderer connects, and ends one the kernel
-  does not vouch for. In the lockdown run on the released package the
-  browser attested all 7 renderers and ended none. In a run made so that
-  no renderer could lock down (the lockdown on together with
-  `--no-sandbox`) it ended all 13, and the test's page was gone before
-  it answered a script. So the lockdown and `--no-sandbox` do not go
-  together: no page loads. What the browser sends a renderer before the
-  kernel has answered is not held back yet
-  ([Still to finish](#still-to-finish), item 2).
-- **`beryllium://sandbox`.** A plain page, written by the browser each
-  time it is loaded, with one line for every process: its kind, its
-  process ID, and whether the kernel has it in capability mode, which
-  you can compare with `procstat -s`. It also says whether the lockdown
-  is on, how many renderers the kernel attested and how many were ended
-  in this session, and whether a switch that weakens a sandbox is in
-  effect. The suite compares every line with `procstat`. One line can
-  mislead; see [Known issues](#known-issues).
-- **Other processes cut what they send a renderer.** The browser already
-  cut the rights on every descriptor before sending it to a confined
-  renderer. The GPU process, the network service and the storage service
-  now do the same on their direct connections to one. In the lockdown
-  run on the released package, 274 of the 275 cuts were the browser's
-  and 1 was the GPU process's.
-- **A test switch for the receiver's half.**
-  `--disable-features=BerylliumReceiveSideLimits` turns off the limits a
-  renderer applies to what it receives, so that a test can see whether
-  the senders' cut is enough without them. It is: in that run every
-  descriptor of the 5 renderers read stayed inside the policy. The
-  switch is for tests; a renderer started with it says so in the log.
-- **WebGPU is off by default.** It found no adapter in any release, and
-  the decision was to keep its interface to the GPU process closed to
-  pages until that process has a policy. `beryllium://gpu` now lists
-  WebGPU as disabled. `--enable-features=WebGPUService` turns it back
-  on, with no adapter, as before.
-
-It is the third signed release. Checked as GitHub
-serves it, the day it was published (16 November 2026): the signature
-verifies against [freebsd/release-keys](freebsd/release-keys/README.md),
-the package has the SHA-256 the signed file lists, its build manifest
-lists 25 patches with the digests of this repository's and no compiler
-cache, and `install.sh` accepts the release and refuses it as a
-downgrade or under another tag (off FreeBSD, with stand-ins for `pkg`
-and `fetch`, as for 0.20.3.19).
-
-0.20.3.20 (12 November 2026) changed nothing in the browser: it was
-0.20.3.19 built again with the version number raised.
-
-### New in 0.20.3.19 (since 0.20.3.18)
-
-The first signed release. The browser itself is that of 0.20.3.18, built
-again: no patch's code changed.
-
-- **The release is signed.** Beside the package the release carries
-  `RELEASE`, which names the release (version, tag, source commit, date)
-  and lists the SHA-256 of each of its files, and `RELEASE.sig`, a
-  signature on it made with a key that is not on GitHub. `install.sh`
-  verifies the signature against the keys it carries, then that the
-  release is the one asked for, that it is not older than the one
-  installed, and that the package has the digest the signed file gives
-  it. It installs nothing that fails one of these.
-  `sh install.sh --verify-only` makes the checks and installs nothing.
-  The key's fingerprint and how to check by hand are under
-  [Install](#install).
-- **The build manifest says whether a compiler cache was used.** A
-  release is built without one, and its manifest says
-  `"compiler_cache": "none"`; the release tool refuses a package built
-  with one.
-
-Checked on the release as GitHub serves it, the day it was published
-(12 November 2026): the signature verifies with `ssh-keygen` against
-[freebsd/release-keys](freebsd/release-keys/README.md); the package has
-the SHA-256 the signed file lists, which is also the SHA-256 of the file
-on the build machine; and `install.sh` accepts the release, refuses it as
-a downgrade when a newer version is installed, and refuses it when
-another tag was asked for. That last check was made off FreeBSD, with
-stand-ins for `pkg` and `fetch`. On the build machine the release tool
-runs the installer's checks on the files before it uploads them, and
-publishes nothing that fails.
-
-The signing key was then a file on the build machine. That key was
-withdrawn on 9 December 2026, and the installer no longer accepts the
-releases it signed, 0.20.3.19 to 0.20.3.21. From 0.22.7.24 releases are
-signed with a hardware token (see [Still to finish](#still-to-finish)).
-
-### New in 0.20.3.18 (since 0.20.3.17)
-
-Two changes, both to the canvas fingerprinting noise that Beryllium takes
-from Helium. Nothing changes in the renderer lockdown.
-
-- **One noise for a canvas.** `toDataURL`, `toBlob` and `convertToBlob`
-  now change the same pixels, in the same way, as `getImageData`. Up to
-  0.20.3.17 they noised the picture with red and blue exchanged, so one
-  site could read two different noisings of one canvas in one session.
-- **Noise on what WebGL reads back.** `readPixels` in the usual format,
-  four bytes a pixel, carries the site's canvas noise. That covers a
-  WebGL scene read back, which is the other picture fingerprinting
-  scripts hash, and a 2D canvas copied into a WebGL texture, which came
-  back with every pixel exact in 0.20.3.17. An area of one exact colour
-  still reads back exact, so pages that pick an object by the colour
-  under the pointer keep working.
-
-Both were measured on this build with the
-[test battery](freebsd/privacy/noise-hash/README.md) in two runs, and held
-in 60 readbacks of 60. What the noise still does not cover is under
-[Known issues](#known-issues).
-
-In the repository since 0.20.3.17, and not part of the package:
-
-- `freebsd/privacy/noise-hash/battery` measures the canvas noise of
-  Beryllium or Helium on FreeBSD, Linux and macOS, and compares machines;
-- `freebsd/tests/browser/run --repeat N` runs the suite N times and keeps
-  a ledger; `run --tally` adds it up;
-- the suite's lockdown gate reads the whole of the lockdown's log (it
-  read only the end of it before: see Known issues);
-- `freebsd/tools/gpu-probe` says which GPU driver a machine would use;
-- `sh install.sh --build --ccache` makes a test build with a compiler
-  cache, so the next one compiles only what changed.
-
-### New in 0.20.3.17 (since 0.20.3.12)
-
-For everyday browsing:
-
-- **Fonts for Chinese, Japanese, Korean and emoji** come with the package.
-  A FreeBSD desktop installs none by itself, and 0.20.3.12 drew those
-  scripts as blanks or boxes. (When building the port, the `FONTS` options
-  choose which fonts it depends on.)
-- **Manual pages.** `man beryllium` covers the command, its options, the
-  environment and the files; `man beryllium-sandbox` states what is
-  confined, by what means, and how to check it yourself. Earlier releases
-  shipped Chromium's generic page.
-- **Canvas noise that follows the whole site token.** Helium's
-  fingerprinting noise picks the pixels of a canvas readback to change
-  from a per-site token. Its hash let only two bits of that token pick
-  them: a flat area moved one of four sets of pixels, the same four in
-  every browser with this code, and two sites moved the same pixels in
-  one session of four. Every draw now depends on the whole token.
-- **Thread names where FreeBSD's tools look.** `procstat -t`, `top -H` and
-  a debugger show Chromium's names for its threads, such as
-  `CrRendererMain`, instead of `beryllium` for every one of them.
-
-For the renderer lockdown, which stays opt-in:
-
-- **The browser cuts what it sends.** Every descriptor the browser passes
-  to a confined renderer is limited to the rights its kind needs before
-  it is sent, so the renderer never holds it with more. 0.20.3.12 cut on
-  arrival only.
-- **One thread at the lockdown point.** The descriptor sweep at the
-  lockdown is complete only if no other thread exists yet, and one did:
-  Chromium's tracing thread, whose deferral the FreeBSD port had put in a
-  code path FreeBSD never runs. It now starts after the lockdown, as on
-  Linux, and the lockdown logs how many threads it found and their names.
-- **The gate checks more, and passes.** With the lockdown on, the suite
-  also fails on a renderer that has a second thread at its lockdown point,
-  and it lists the threads there from their stacks. On 0.20.3.17 the
-  whole suite passes with the lockdown on (two runs so far).
-  (Found on 12 November 2026: in those runs the gate read only the end of
-  the lockdown's log. See [Known issues](#known-issues).)
-
-For anyone running the test suite: `run --lockdown` switches the lockdown
-on; a browser that dies under a test is reported with its exit status or
-signal, the kernel's line and the lines of its log that say why; and the
-report names the GPU and the render node in use.
-
-### New in 0.20.3.12 (since 0.20.3.7)
-
-Everything in that release is about the renderer lockdown and about being
-able to check it. Nothing changes for everyday browsing unless you switch
-the lockdown on.
-
-- **Least rights on every descriptor.** With the lockdown on, every file,
-  socket, kqueue, eventfd and shared memory object a renderer holds is
-  cut to the rights its kind needs, with Capsicum: at the lockdown point
-  for what the renderer already has, at creation for what it makes
-  afterwards (the message pump's kqueue and eventfd, shared memory), and
-  on arrival for what the browser passes it over Mojo.
-- **Admission by place and shape.** At the lockdown a read-only file is
-  accepted only under `/usr/local/share/beryllium/` (the browser's own
-  resources); a socket only as an unnamed Mojo socket pair, bound and
-  connected to no path; a directory is closed; anything else ends the
-  renderer instead of running unconfined. A failure to limit the standard
-  streams ends it too. These came out of an external adversarial review of
-  the code ([plan/16](plan/16-ADVERSARIAL-REVIEW-2026-11-07.md)), which
-  also found that the test suite could pass with no renderer confined.
-- **The sandbox tests are a gate.** Run with the lockdown switched on, the
-  suite fails if any renderer is not in capability mode by the kernel's
-  answer, if its descriptors cannot be read, if any descriptor is outside
-  the policy, or if the lockdown's own log shows a refused descriptor.
-  Without the switch it surveys and skips, as before.
-- **Release provenance.** Every package carries a build manifest (version,
-  Chromium and Helium versions, the imported FreeBSD patch set, the SHA-256
-  of every Beryllium patch). The release tool refuses a package that was
-  not built from the commit it names, and publishes the manifest with the
-  release as `BUILD-MANIFEST-FreeBSD-16-amd64.json`.
-- **No renderer spins on its kqueue.** 0.20.3.8 withheld one right from
-  the message pump's kqueue and every confined renderer polled instead of
-  sleeping; a test now watches idle CPU.
-
-### New since 0.20.3.1 (releases 0.20.3.2 to 0.20.3.7)
-
-- **New logo and icons.** The logo is rebuilt as vector artwork from the
-  same design, and the 16, 22, 24 and 32 px icons are drawn pixel by pixel
-  so they stay sharp in panels and menus.
-- **Online services off by default.** No server is built in, and nothing
-  is sent to Helium's servers unless you enter their address yourself (see
-  [Using Beryllium](#using-beryllium)).
-- **Beryllium's name throughout.** The flags page and the services
-  settings say Beryllium instead of Helium.
-- **Child processes start clean.** Chromium's launcher on FreeBSD closed
-  nothing, so every child process inherited the browser's open files and
-  directories, including `/` and the profile databases. Each child now
-  keeps only what is passed to it on purpose: about 30 descriptors in a
-  renderer instead of about 120.
-- **Shared memory without files.** Chromium kept the memory its processes
-  share as deleted files in `/tmp`, so page content could reach the disk
-  and any process holding one could rewrite or resize it. It is now
-  anonymous memory, sealed against resizing, and read-only where it should
-  be, enforced by Capsicum rights.
-- **No page data in `/tmp`.** Chromium gives each renderer a file in
-  `/tmp`, deleted as soon as it is created, where the renderer stores
-  compressed page data, such as the scripts of tabs that have been in the
-  background for a while. Beryllium hands out no such file: that data
-  stays compressed in memory, as Chromium already does in Incognito
-  windows. `--enable-features=BerylliumRendererSwapFile` brings the file
-  back.
-- **Experimental renderer lockdown**, off by default (below).
 
 ### Sandbox status of this release
 
@@ -587,12 +353,12 @@ measured again on 0.22.7.24, it says so.
    verifies before it installs, and the first signed release verifies as
    GitHub serves it. 0.22.7.24 (9 December 2026) is the first release
    signed with a hardware token. The key file that signed 0.20.3.19 to
-   0.20.3.21 was withdrawn the same day: the token's key is the one key
-   the installer accepts, and it refuses those three releases. Still to
-   do: add the second token, since with one there is no spare, and
-   publish the fingerprints somewhere this repository's credentials do
-   not reach. After that, a signed package repository, so that
-   `pkg upgrade` updates Beryllium.
+   0.20.3.21 was withdrawn the same day, and every release before
+   0.22.7.24 was taken down from GitHub: the installer accepts hardware
+   tokens' keys and no others. Still to do: add the second token, since
+   with one there is no spare, and publish the fingerprints somewhere
+   this repository's credentials do not reach. After that, a signed
+   package repository, so that `pkg upgrade` updates Beryllium.
 6. **Assurance.** A FreeBSD test machine for CI, review records for the
    223 imported FreeBSD patches on security paths, and the allocator
    hardening flags the review named as the main deficit.
@@ -657,24 +423,22 @@ release by hand. The manual page installed with 0.22.7.24 was built
 before the key file was withdrawn and still names its key, as accepted
 until 1 January 2027. It is not: the list above is the one in force.
 
-0.22.7.24 is the first release signed with a key on that list, and so
-the one release the installer takes. The releases before it:
+0.22.7.24 is the first release signed with a key on that list, and the
+one release the installer takes. The releases before it are no longer on
+GitHub: asked for one by name, the installer finds no release. The last
+three, 0.20.3.19 to 0.20.3.21, were signed with a key file that was
+withdrawn on 9 December 2026, so the installer also refuses a copy of
+one kept somewhere else. The ones before those were not signed.
 
-- 0.20.3.19 and every earlier release are no longer on GitHub. Asked for
-  one by name, the installer finds no release.
-- 0.20.3.20 and 0.20.3.21 are still on GitHub. They were signed with a
-  key file, which was withdrawn on 9 December 2026, and the installer
-  refuses them: `the signature on the release manifest does not verify`.
-  Install neither: both lack the fix for a browser bug that is being
-  used in attacks ([SECURITY.md](SECURITY.md#past-notices)).
+An older Beryllium that is already installed is not touched by any of
+this: it goes on running. Update it with `sh install.sh`. Every release
+before 0.22.7.24 lacks the fix for a browser bug that is being used in
+attacks ([SECURITY.md](SECURITY.md#past-notices)).
 
-One option of the installer skips the signature check for a release
-asked for by name, `--allow-unsigned`. It was made for the releases from
-before signing began, and none of those is left; what it still does is
-said in [SECURITY.md](SECURITY.md#verifying-a-release).
-
-A Beryllium that is already installed is not touched by any of this. It
-goes on running, and `sh install.sh` updates it to the current release.
+The installer still has an option from the time before signing,
+`--allow-unsigned`, which takes a release asked for by name on its
+checksum file alone. No release is left that needs it
+([SECURITY.md](SECURITY.md#verifying-a-release)).
 
 Beryllium needs `kern.ipc.shm_allow_removed=1`. The installer offers to
 set it, and the launcher will not start the browser without it.

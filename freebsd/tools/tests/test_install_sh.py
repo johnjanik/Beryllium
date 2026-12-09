@@ -1417,6 +1417,87 @@ class PublishReleaseTests(Harness):
                         BERYLLIUM_RELEASE_KEY=os.path.join(self.tmp, "no-key"))
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def key_file_in_home(self, filename, name):
+        """A key file under ~/.ssh with its public half beside it, as
+        ssh-keygen leaves them."""
+        ssh = os.path.join(self.env["HOME"], ".ssh")
+        os.makedirs(ssh, exist_ok=True)
+        path = os.path.join(ssh, filename)
+        shutil.copy(key(name), path)
+        os.chmod(path, 0o600)
+        shutil.copy(key(name) + ".pub", path + ".pub")
+        return path
+
+    def unnamed(self):
+        return self.run_sh(PUBLISH, "--dry-run", "v0.20.3.1", self.pkgfile, STUB_DIRTY="",
+                           STUB_UNPUSHED="", BERYLLIUM_RELEASE_KEY="")
+
+    def test_no_key_named_the_one_accepted_key_file_signs(self):
+        """Neither --key nor BERYLLIUM_RELEASE_KEY: the key file in ~/.ssh
+        whose key the list holds is found. The withdrawn key's file lies
+        beside it under the old default name and is passed over."""
+        token = self.key_file_in_home("beryllium-release-token1", "release")
+        self.key_file_in_home("beryllium-release", "another")
+        r = self.unnamed()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"Signing with {token}: the one key file in", r.stdout)
+        self.assertIn("Verified: the signature, the release's name and version, and the package",
+                      r.stdout)
+        self.assertIn("+ gh release create v0.20.3.1 ", r.stdout)
+        shutil.rmtree(r.stdout.split("release files in ")[1].split(",")[0])
+
+    def test_no_key_named_and_only_the_withdrawn_key_file_publishes_nothing(self):
+        """What the build machine had after the key file was withdrawn:
+        the old default is not signed with."""
+        old = self.key_file_in_home("beryllium-release", "another")
+        for home in (self.env["HOME"], os.path.join(self.tmp, "empty-home")):
+            r = self.run_sh(PUBLISH, "--dry-run", "v0.20.3.1", self.pkgfile, STUB_DIRTY="",
+                            STUB_UNPUSHED="", BERYLLIUM_RELEASE_KEY="", HOME=home)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("no key was named (--key FILE, or BERYLLIUM_RELEASE_KEY)", r.stderr)
+            self.assertIn("holds no key file (beryllium-release*) whose key is in", r.stderr)
+            self.assertIn("a release is not published unsigned", r.stderr)
+            self.assertNotIn("Signing file", r.stderr)
+            self.assertNotIn("gh release create", r.stdout)
+        # named, it is refused as any key off the list is
+        r = self.run_sh(PUBLISH, "--dry-run", "--key", old, "v0.20.3.1", self.pkgfile,
+                        STUB_DIRTY="", STUB_UNPUSHED="", BERYLLIUM_RELEASE_KEY="")
+        self.assertIn("is not in freebsd/release-keys/allowed_signers", r.stderr)
+
+    def test_no_key_named_and_two_accepted_key_files_asks_which(self):
+        """Two tokens, two key files, one token in the port: the tool does
+        not guess, since a PIN typed for the other token may count against
+        it. Naming one signs."""
+        with open(os.path.join(self.root, "freebsd", "release-keys", "allowed_signers"), "a") as f:
+            f.write(signers_line("another") + "\n")
+        installer_with(os.path.join(self.root, "install.sh"),
+                       signers_line() + "\n" + signers_line("another"))
+        first = self.key_file_in_home("beryllium-release-token1", "release")
+        second = self.key_file_in_home("beryllium-release-token2", "another")
+        r = self.unnamed()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("2 key files in", r.stderr)
+        for path, name in ((first, "release"), (second, "another")):
+            fingerprint = subprocess.run(["ssh-keygen", "-lf", key(name) + ".pub"], check=True,
+                                         capture_output=True, text=True).stdout.split()[1]
+            self.assertIn(f"\n  {path}  {fingerprint}\n", r.stderr)
+        self.assertIn("Name the one whose token is plugged in", r.stderr)
+        self.assertIn("Nothing was signed or published", r.stderr)
+        self.assertNotIn("Signing file", r.stderr)
+        self.assertNotIn("gh release create", r.stdout)
+        for path in (first, second):
+            r = self.run_sh(PUBLISH, "--dry-run", "--key", path, "v0.20.3.1", self.pkgfile,
+                            STUB_DIRTY="", STUB_UNPUSHED="", BERYLLIUM_RELEASE_KEY="")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn("Signing with", r.stdout)
+            shutil.rmtree(r.stdout.split("release files in ")[1].split(",")[0])
+        # a public half without its key file beside it is not a key file
+        os.unlink(second)
+        r = self.unnamed()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"Signing with {first}: the one key file in", r.stdout)
+        shutil.rmtree(r.stdout.split("release files in ")[1].split(",")[0])
+
     def test_a_key_the_installer_does_not_know_publishes_nothing(self):
         """Signed, but with a key that is not in the list: users' installers
         would refuse the release, so it must not go out."""

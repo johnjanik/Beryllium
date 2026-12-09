@@ -8,7 +8,7 @@ Google's official Chromium `-lite` tarball, the imported FreeBSD patch set
 
 Status: **builds and runs** up to 0.20.3.22. The 16.0-CURRENT build of
 3 November 2026 was the first release, v0.20.3.1-1, which like every
-release up to 0.20.3.19 is no longer on GitHub; what works and what is
+release before 0.22.7.24 is no longer on GitHub; what works and what is
 tested is in `plan/13-FEATURE-MATRIX.md`.
 
 The port is at **0.22.7.24**: Helium 0.22.7 on Chromium 158.0.8127.107,
@@ -563,9 +563,9 @@ The release is signed with the hardware token whose key file `--key`
 names (it asks for the token's PIN and a touch;
 [SIGNING.md](../SIGNING.md) is the walkthrough), and nothing is
 published without a signature. Without `--key` or
-`BERYLLIUM_RELEASE_KEY` the tool looks for `~/.ssh/beryllium-release`,
-the key file that was withdrawn on 9 December 2026, and publishes
-nothing. Before uploading,
+`BERYLLIUM_RELEASE_KEY` the tool takes the one key file in `~/.ssh`
+named `beryllium-release*` whose key the installer accepts, and where
+there are two it lists them and stops. Before uploading,
 the tool runs this checkout's `install.sh --verify-only` on the files it
 made; after uploading, it runs it again on what GitHub serves, and says
 so if that fails. [freebsd/release-keys](../release-keys/README.md) has

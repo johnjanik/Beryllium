@@ -1162,14 +1162,15 @@ section set is met.
 down.** The owner withdrew the key file's key within the hour after the
 release (part E), and the token's key is the one key the installer
 accepts: the main branch's installer verifies 0.22.7.24 as GitHub
-serves it and refuses 0.20.3.21. The releases up to 0.20.3.19 and their
-tags are no longer on GitHub, by the owner's decision, so the installer
-takes one release, 0.22.7.24. Two things in `install.sh` outlive the
-releases they were made for: the digest by which it knew 0.20.3.18, and
-`--allow-unsigned`, which still takes 0.20.3.20 or 0.20.3.21 by name on
-the checksum file alone (plan/11 section 16). Still to do: add the
-second token (part F), without which there is no spare, and publish the
-fingerprints somewhere the repository's credentials do not reach.
+serves it and refuses 0.20.3.21. Every release before 0.22.7.24 was
+then taken down from GitHub, by the owner's decision, since none was
+signed with a hardware token: the installer takes one release,
+0.22.7.24. Two things in `install.sh` outlive the releases they were
+made for: the digest by which it knew 0.20.3.18, and `--allow-unsigned`,
+which no release on GitHub needs any more (plan/11 section 16). Still
+to do: add the second token (part F), without which there is no spare,
+and publish the fingerprints somewhere the repository's credentials do
+not reach.
 
 **Transition.** From the first signed release, `latest` requires a
 signature. An older tag installs only with `--release TAG
