@@ -1,4 +1,6 @@
 # Release keys that are no longer accepted, one public key a line
 # (ssh-keygen -Y verify -r). install.sh carries the same lines. Written by
 # freebsd/tools/release-key.
-# Empty: no key has been withdrawn.
+
+# Build machine key, withdrawn 2026-12-09
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIsdyAeLdF0QS0/rhJhIO4pIgWgWY4kKoeVM5oOpYll3
