@@ -7,8 +7,9 @@ Google's official Chromium `-lite` tarball, the imported FreeBSD patch set
 `www/beryllium-devel` is the same build under a separate package name.
 
 Status: **builds and runs** up to 0.20.3.22. The 16.0-CURRENT build of
-3 November 2026 is released as v0.20.3.1-1; what works and what is tested
-is in `plan/13-FEATURE-MATRIX.md`.
+3 November 2026 was the first release, v0.20.3.1-1, which like every
+release up to 0.20.3.19 is no longer on GitHub; what works and what is
+tested is in `plan/13-FEATURE-MATRIX.md`.
 
 The port is at **0.22.7.24**: Helium 0.22.7 on Chromium 158.0.8127.107,
 the security update, built and tested on 9 December 2026. Its
@@ -555,12 +556,16 @@ that commit must contain the port the package was built from; commits that
 change only documentation since the build are fine.
 
 ```sh
-freebsd/tools/publish-release v0.22.7.N /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
+freebsd/tools/publish-release --key ~/.ssh/beryllium-release-token1 v0.22.7.N /usr/local/poudriere/data/packages/160amd64-default/All/beryllium-0*.pkg
 ```
 
-The release is signed with the key in `~/.ssh/beryllium-release` (it asks
-for the passphrase; `--key FILE` names another, such as a hardware
-token's), and nothing is published without a signature. Before uploading,
+The release is signed with the hardware token whose key file `--key`
+names (it asks for the token's PIN and a touch;
+[SIGNING.md](../SIGNING.md) is the walkthrough), and nothing is
+published without a signature. Without `--key` or
+`BERYLLIUM_RELEASE_KEY` the tool looks for `~/.ssh/beryllium-release`,
+the key file that was withdrawn on 9 December 2026, and publishes
+nothing. Before uploading,
 the tool runs this checkout's `install.sh --verify-only` on the files it
 made; after uploading, it runs it again on what GitHub serves, and says
 so if that fails. [freebsd/release-keys](../release-keys/README.md) has

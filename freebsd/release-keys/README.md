@@ -1,6 +1,6 @@
 # Release signing keys
 
-Every Beryllium release from 0.20.3.19 carries two small files beside the
+Every Beryllium release carries two small files beside the
 package: `RELEASE`, which names the release and lists the SHA-256 of each
 file in it, and `RELEASE.sig`, the signature of `RELEASE` made with a key
 that is not on GitHub. `install.sh` checks the signature, then the
@@ -25,15 +25,21 @@ arrived on 7 December 2026 and signed its first release, 0.22.7.24, on
 9 December; [SIGNING.md](../SIGNING.md) is the walkthrough for putting
 a token to use.
 
-The key file was the first stage. It protects a release against someone
-who gets at the GitHub account, or a token for it, and nothing else. It
-does not protect against code running as the maintainer on the build
-machine, which can read the file. That is why it stops being accepted on
-1 January 2027 without anyone having to remove it. A release signed
-with a hardware token had to be out before that day, or the installer
-would have refused the latest release from then on; 0.22.7.24 is that
-release. **From 1 January 2027 the installer refuses the releases the
-key file signed, 0.20.3.19 to 0.20.3.21.**
+The key file was the first stage, from 0.20.3.19, the first signed
+release (12 November 2026). It protected a release against someone who
+got at the GitHub account, or a token for it, and nothing else. It did
+not protect against code running as the maintainer on the build machine,
+which could read the file. That is why it was accepted until 1 January
+2027 at the latest, without anyone having to remove it, and why it was
+withdrawn sooner: on 9 December 2026, the day 0.22.7.24 was out and
+checked. **The installer refuses the releases the key file signed,
+0.20.3.19 to 0.20.3.21.** The token's key is the one key it accepts,
+and 0.22.7.24 the first release it takes.
+
+There is one token so far. If it is lost, breaks or locks, no release
+can be signed until a new token's key has been added here by a commit.
+A second token, kept somewhere else, is still to come
+([SIGNING.md](../SIGNING.md), part F).
 
 A token's key cannot be read off the token. Each signature needs the
 token, its PIN, which the token itself checks, and a touch.
@@ -81,12 +87,14 @@ sh install.sh --verify-only
 ## Signing a release (maintainer)
 
 [SIGNING.md](../SIGNING.md) is the walkthrough: setting up a token,
-making its key, getting the installer to accept it, signing, and
-retiring the key file.
+making its key, getting the installer to accept it, and signing.
 
 `freebsd/tools/publish-release` signs with the key named by `--key FILE`
-or `BERYLLIUM_RELEASE_KEY` (by default `~/.ssh/beryllium-release`) and
-refuses to publish without a signature. It refuses before it signs if
+or `BERYLLIUM_RELEASE_KEY`: for a token, the small file `ssh-keygen`
+wrote when the key was made, such as `~/.ssh/beryllium-release-token1`.
+Name it each time: without either the tool looks for
+`~/.ssh/beryllium-release`, the key file that was withdrawn, and
+publishes nothing. It refuses to publish without a signature. It refuses before it signs if
 that key is not in `allowed_signers`. Before it uploads anything it runs
 this checkout's `install.sh --verify-only` on the files it made, and
 after the upload it runs it again on what GitHub serves.
@@ -105,7 +113,7 @@ freebsd/tools/release-key add --name "YubiKey 5C NFC, token 1" ~/.ssh/beryllium-
 ```
 
 ```sh
-freebsd/tools/release-key withdraw SHA256:WqmnUvCQ
+freebsd/tools/release-key withdraw SHA256:THE-FINGERPRINT
 ```
 
 `add` takes a hardware token's public key and accepts it from the day
