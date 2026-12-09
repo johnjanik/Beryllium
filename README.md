@@ -30,39 +30,116 @@ Capsicum. Beryllium is an independent project; see
 > on ([below](#experimental-renderer-lockdown)); it is not yet a complete
 > sandbox. Do not rely on Beryllium to contain an attack yet.
 
-> [!CAUTION]
-> **Security notice, 5 December 2026: 0.20.3.21 lacks a fix for a bug
-> that attackers are using.** The current release is built on Chromium
-> 156.0.8078.79 of 29 October 2026. Chrome has had six security releases
-> since. One of the bugs they fix, CVE-2026-125350 (a use-after-free in
-> XML), is being used in attacks: Google said so on 9 November, and CISA
-> listed it as exploited on 10 November. CISA's entry says a crafted web
-> page could run code in the process that shows the page. In Beryllium
-> that process is not confined by default, so such code would have your
-> account's access to files and network. **Until the next release, do not
-> open web pages you do not trust in 0.20.3.21.** The experimental
-> renderer lockdown ([below](#experimental-renderer-lockdown)) confines
-> that process when switched on; it has not been tried against this
-> exploit and it does not fix the bug. The next release is based on
-> Chromium 158.0.8127.107, the current Chrome release, which has all of
-> these fixes. Its sources are in this repository since 5 December 2026.
-> A first build, 0.22.7.23, was tested on 8 December: with default
-> settings the whole test suite passes on it. With the experimental
-> lockdown switched on, one test found a start-up step that Chromium 158
-> moved behind the lockdown. The correction is in the tree, which now
-> builds 0.22.7.24; that build is the one to be released, when the suite
-> passes on it both ways. The dates, the counts and
-> the sources are in
-> [SECURITY.md](SECURITY.md#known-vulnerabilities-in-the-latest-release).
-
-Current release: **Beryllium 0.20.3.21**, based on Chromium 156.0.8078.79
-and Helium 0.20.3.
+Current release: **Beryllium 0.22.7.24**, based on Chromium 158.0.8127.107
+and Helium 0.22.7. It is a security update: if you run 0.20.3.21 or an
+earlier release, install this one
+([New in 0.22.7.24](#new-in-022724-since-020321)).
 
 - **Packages:** FreeBSD 16.0-CURRENT, amd64. Other FreeBSD versions: build from source (below).
-- **Checked on:** FreeBSD 16.0-CURRENT, NVIDIA GeForce RTX 5090 Laptop GPU (driver 595.99.02), KDE Plasma on Wayland. On the released package of 0.20.3.21 the whole test suite passes in two runs, one without the renderer lockdown and one with it (16 November 2026). A test build of the same sources passed both the evening before, after one test of the new status page was corrected; that is told under [Known issues](#known-issues). YouTube plays in ordinary use; in the suite's automated session YouTube itself ends playback after about 45 seconds (see [Known issues](#known-issues)).
-- **Works:** browsing; video playback, including YouTube, in every format the suite tests (H.264, VP9 and AV1 with AAC and Opus, as files and through Media Source); WebGL; text in Chinese, Japanese, Korean and emoji, with the fonts the package brings; the toolbar in all of Helium's layouts; Beryllium's own name, logo and icons, `beryllium://` pages and profile folder.
+- **Checked on:** FreeBSD 16.0-CURRENT, NVIDIA GeForce RTX 5090 Laptop GPU (driver 595.99.02), KDE Plasma on Wayland. On the package of 0.22.7.24 the test suite passes in two runs, one without the renderer lockdown and one with it (9 December 2026): 35 tests passed in the first and 42 in the second, and none failed. In the run without the lockdown, two tests that read the renderers' descriptors did not run, because the machine was not letting `procstat` read processes at the time; both passed in the lockdown run. YouTube was not part of these runs (see [Known issues](#known-issues)).
+- **Works:** browsing; video playback in every format the suite tests (H.264, VP9 and AV1 with AAC and Opus, as files and through Media Source); WebGL; text in Chinese, Japanese, Korean and emoji, with the fonts the package brings; the toolbar in all of Helium's layouts; Beryllium's own name, logo and icons, `beryllium://` pages and profile folder.
 - **Privacy check:** a fresh browser, idle and showing a local page, contacts no outside server; online services are off in a new profile, and even when switched on, with consent given, they contact nothing until a server is entered (test suite, `privacy` group).
 - **Not yet:** a sandbox on by default; WebGPU (off unless you switch it on, and then no adapter is found).
+
+### New in 0.22.7.24 (since 0.20.3.21)
+
+A security update, and the sandbox patches written since 0.20.3.21.
+
+- **Chromium 158.0.8127.107 in place of 156.0.8078.79.** Chrome's
+  stable channel had six security releases between the two. One of the
+  bugs they fix, CVE-2026-125350 (a use-after-free in XML), is being
+  used in attacks: Google said so on 9 November 2026, and CISA lists it
+  as exploited. 0.20.3.21 and every earlier release lack that fix and
+  several hundred others. **If you run one of them, update.** This
+  page carried a notice about it from 5 December until this release;
+  the notice, with its dates, counts and sources, is kept in
+  [SECURITY.md](SECURITY.md#past-notices). The fix had been public for
+  30 days when this release had it. What went wrong, and what changed
+  because of it, is in
+  [plan/11](plan/11-MAINTENANCE-AND-RELEASE.md), section 9.
+- **Not in this release: Chrome 159.** Google made Chrome
+  159.0.8154.58 its stable release on 8 December 2026, the day before
+  this release was tested. Its notes list 273 security fixes, 6 of
+  them rated Critical, and say of none that it is being used in
+  attacks; CISA's catalogue had no new Chromium entry on that day
+  either. This release does not have those fixes. The next update
+  follows Helium 0.23.0, which is built on Chrome 159, and it waits
+  for FreeBSD's Chromium port, which was still on 158 on 9 December.
+- **Helium 0.22.7 in place of 0.20.3.** Helium's own changes between
+  the two come with it; its
+  [releases page](https://github.com/imputnet/helium/releases) lists
+  them. Beryllium's patches were moved to the new base. The suite's
+  tests of media, fonts, the toolbar's layouts, the canvas noise and
+  the privacy checks pass as they did on 0.20.3.21. The
+  [noise battery](freebsd/privacy/noise-hash/README.md) has not been
+  run on this build.
+
+The sandbox patches. They act when the experimental renderer lockdown
+is on ([below](#experimental-renderer-lockdown)), except where an item
+says otherwise.
+
+- **A renderer is sent nothing until the kernel vouches for it.** In
+  0.20.3.21 the browser asked the kernel when a renderer connected and
+  ended one that was not in capability mode, but by then it had sent
+  the renderer its first messages. Now it holds everything back, the
+  invitation to connect included, until the kernel says the renderer
+  is in capability mode. In the lockdown run 8 renderers were invited
+  35 to 62 ms after their launch. In a run made so that no renderer
+  could lock down, the browser ended all 15 before they were sent
+  anything.
+- **A renderer gives up more at its lockdown:** gaining privileges,
+  writing a core file, making processes, and being traced by another
+  process of the same user. The last also stops `procstat -f` on it,
+  so the suite's tests that read descriptors ask for a traceable
+  renderer (`--enable-features=BerylliumRendererTraceable`), and one
+  test requires that the default cannot be read: `procstat` read 180
+  of the browser's own descriptors and none of four renderers'.
+- **Every child process gives up the means to gain privileges,** with
+  the lockdown or without it: the renderers, the GPU process, the
+  network service and the storage service, in both runs.
+- **Nothing is refused after the lockdown.** One call used to be,
+  `cpuset_getaffinity`; it is answered before the lockdown now. And
+  `--enable-features=BerylliumCapsicumTrap` no longer ends a renderer
+  at its first refused call: the renderer writes a line for each, with
+  the code that made the call, and goes on. That switch found a fault
+  in the first build of this update. Chromium 158 starts fontconfig on
+  a background thread, which in a renderer came after the lockdown, so
+  every file it asked for was refused: 198 calls in 9 renderers. This
+  release has a renderer read those files before its lockdown. In the
+  lockdown run, 9 renderers reported no refused call.
+- **The browser checks the kernel when it starts.** In a child process
+  it tries whether the kernel has capability mode and whether a
+  confined process is refused signals to others
+  (FreeBSD-SA-26:28.capsicum), and says so in the log and on
+  `beryllium://sandbox`.
+- **`beryllium://sandbox` says "starting".** A renderer that has not
+  locked down yet is listed as "not yet (starting)" and counted apart,
+  where 0.20.3.21 listed it as not confined. The page also has a
+  statement for each kind of process that is not confined, as has
+  `beryllium-sandbox(7)`.
+- **No video frames in GPU memory buffers** in a confined renderer, on
+  every driver: such a buffer is a device descriptor.
+- **An experiment, off by default.**
+  `--enable-features=BerylliumCapsicumUtilities` locks down three
+  utility services as renderers are: the data decoder, the unzipper
+  and the file patcher. None of them started in the suite's runs, so
+  nothing is known yet about how they fare.
+
+In the repository since 0.20.3.21, and not part of the package:
+
+- `install.sh` looks, before it installs, for libraries the package
+  needs that no installed package provides, and updates Beryllium's
+  dependencies first. This release was built with sndio 1.11.0, which
+  FreeBSD's ports took up in the first days of December 2026, and
+  `pkg add` alone refuses the package on a machine that has the older
+  one (see [Known issues](#known-issues));
+- `freebsd/UPDATING.md` and `freebsd/SIGNING.md` are the maintainer's
+  step by step procedures for moving to a new Chromium and for signing
+  a release with a hardware token, and `freebsd/tools/release-key`
+  keeps the release keys equal in every place that names them;
+- the first hardware token's key is among the keys the installer
+  accepts ([freebsd/release-keys](freebsd/release-keys/README.md)).
+  Each release's notes name the key that signed it.
 
 ### New in 0.20.3.21 (since 0.20.3.20)
 
@@ -341,10 +418,11 @@ does today: every descriptor a confined renderer holds is cut to the
 rights its kind needs; the browser, the GPU process, the network service
 and the storage service cut what they send such a renderer before
 sending it; the renderer is the only thread in its process when it locks
-down; a renderer that cannot be confined ends; the browser asks the
-kernel about each renderer when it connects and ends one that is not in
-capability mode; and the suite checks all of it from outside with
-`procstat`. Do not combine it with `--no-sandbox`: no renderer can lock
+down; a renderer that cannot be confined ends; at its lockdown the
+renderer also gives up gaining privileges, core files, making processes
+and being traced; the browser sends a renderer nothing until the kernel
+says it is in capability mode, and ends one that is not; and the suite
+checks all of it from outside with `procstat`. Do not combine it with `--no-sandbox`: no renderer can lock
 down then, and the browser ends every one. What is still missing is listed
 under [Still to finish](#still-to-finish). An external
 adversarial review of the lockdown, its tests and the release tools
@@ -361,25 +439,13 @@ In the order they are planned.
 stands, the design, the work, the tests, and how it is to be attacked.
 [plan/14](plan/14-RENDERER-SANDBOX.md) has the results of each build.
 
-Nine patches were written for 0.20.3.22 and built on 16 November 2026
-as a test build, which is not released. All nine compiled. With the
-lockdown on, the whole suite passes on it. Without the lockdown one new
-test fails: a renderer could still gain privileges, an error in one
-patch that is corrected for the next build. That build was 0.22.7.23:
-the nine patches and the correction, moved to Helium 0.22.7 on Chromium
-158.0.8127.107 (the security update of 5 December 2026). It was built
-on 7 December and tested on 8 December 2026. Without the lockdown the
-suite passes on it. With the lockdown, one test failed for a reason in
-the browser: Chromium 158 starts fontconfig on a background thread,
-which in a renderer came after the lockdown, so that every file it
-asked for was refused (198 calls in 9 renderers; pages drew with the
-same fonts as without the lockdown). A patch for that is in the tree,
-which builds 0.22.7.24. Five more tests failed in that first run because
-the machine did not let `procstat` read processes. Run again the same
-evening with that allowed, all five passed, and the fontconfig test was
-the one failure of the run (41 passed, 1 failed). Each item below
-says what the release does and, apart from it, what the test build of
-16 November showed.
+Nine patches were written for 0.20.3.22, a test build of 16 November
+2026 that was not released. They are in 0.22.7.24, with two more: the
+correction of an error that test build showed (without the lockdown a
+renderer could still gain privileges) and the patch that has a renderer
+read fontconfig's files before its lockdown. Each item below says what
+the releases do. Where a result is from the test build and was not
+measured again on 0.22.7.24, it says so.
 
 1. **What other child processes send a renderer.** In 0.20.3.21 the GPU
    process, the network service and the storage service cut every
@@ -388,7 +454,7 @@ says what the release does and, apart from it, what the test build of
    passes: every descriptor of every renderer read stayed inside the
    policy. In the runs so far the GPU process made one or two such cuts
    and the two services none; whether those services sent a renderer any
-   descriptor is not known from the runs. *In the test build:* a
+   descriptor is not known from the runs. *From 0.22.7.24* a
    confined renderer keeps video frames out of GPU memory buffers on
    every driver, since such a buffer is a device descriptor. Left after
    that: a list, kept in the repository and checked by a test, of which
@@ -400,16 +466,16 @@ says what the release does and, apart from it, what the test build of
    not in capability mode: it attested every renderer in each lockdown
    run and, in the runs where no renderer could lock down, ended all 13.
    `beryllium://sandbox` lists every process with the kernel's answer.
-   Two things are left in the release: the page shows a renderer that is
-   still starting as not confined ([Known issues](#known-issues)), and a
-   renderer that skipped its lockdown could read what the browser had
-   sent it in the moment before it was ended. *In the test build:*
-   the page calls such a renderer "starting"; and the browser sends a
-   renderer nothing, not even the invitation to connect, until the
-   kernel says the renderer is in capability mode. Both passed: 8
-   renderers were invited 38 to 57 ms after their launch, and where no
-   renderer could lock down, 11 were ended before they were sent
-   anything. This item is done when a release carries them.
+   Two things were left in that release: the page showed a renderer
+   that was still starting as not confined, and a renderer that skipped
+   its lockdown could read what the browser had sent it in the moment
+   before it was ended. *0.22.7.24 closes both:* the page calls such a
+   renderer "starting", and the browser sends a renderer nothing, not
+   even the invitation to connect, until the kernel says the renderer
+   is in capability mode. In its lockdown run 8 renderers were invited
+   35 to 62 ms after their launch, and where no renderer could lock
+   down, 15 were ended before they were sent anything. This item is
+   done.
 3. **On by default, fail closed.** The lockdown becomes the default when
    a release candidate passes the whole suite with the lockdown on 100
    times in a row, over at least three boots (the suite keeps the count:
@@ -421,18 +487,24 @@ says what the release does and, apart from it, what the test build of
    out. 0.20.3.21 passes with the lockdown in two runs, one on the test
    build and one on the released package, each with the whole log read;
    a run before them failed on the test of the status page (Known
-   issues). The 100 are counted on the build that is to carry the default.
-   One call is still refused after the lockdown, `cpuset_getaffinity`,
-   once in each of 20 renderers in the survey of 0.20.3.19; it does no
-   harm, and it has to go before a refused call can be treated as an
-   alarm. *In the test build:*
+   issues). 0.22.7.24 passes with the lockdown in one run (9 December
+   2026), with the whole log read, 343 lines. The 100 are counted on
+   the build that is to carry the default. Up to 0.20.3.21 one call was
+   still refused after the lockdown, `cpuset_getaffinity`, once in each
+   of 20 renderers in the survey of 0.20.3.19; it did no harm, and it
+   had to go before a refused call could be treated as an alarm. *From
+   0.22.7.24:*
    - that call is answered before the lockdown. It comes from
      `sysconf(_SC_NPROCESSORS_ONLN)`, which on FreeBSD asks for the root
-     CPU set first. The survey of 21 renderers shows nothing refused
-     after the lockdown any more;
+     CPU set first. In the test build the survey of 21 renderers showed
+     nothing refused after the lockdown. The survey has not been run on
+     0.22.7.24, where 9 renderers with the trap switch on reported no
+     refused call;
    - `BerylliumCapsicumTrap` no longer ends a renderer at its first
      refused call: the renderer writes a line for each, with the code
-     that made the call, and goes on. The suite fails on any such line;
+     that made the call, and goes on. The suite fails on any such line.
+     That is how the first build on Chromium 158 was found to start
+     fontconfig after the lockdown;
    - at its lockdown a renderer also gives up new privileges, core
      files, the making of processes and being traced. The last stops
      `procstat -f` on it, so the tests that read descriptors ask for a
@@ -455,8 +527,7 @@ says what the release does and, apart from it, what the test build of
    Widevine process before it is supported; an explicit statement that
    they are not confined for the browser, the network service, video
    capture and the GPU process with NVIDIA's driver; a statement now and
-   a policy later for audio. Nothing of it is in the release. *In the
-   test build:*
+   a policy later for audio. *From 0.22.7.24:*
    - the statements, on `beryllium://sandbox` and in
      `beryllium-sandbox(7)`, one for each kind of process that is not
      confined, and a test that requires one for every unconfined process
@@ -468,11 +539,11 @@ says what the release does and, apart from it, what the test build of
      services are locked down as renderers are: the data decoder, the
      unzipper and the file patcher. They are chosen by what they are for.
      None has been measured after its start, and none started in the
-     suite's run;
+     suite's runs, on the test build or on 0.22.7.24;
    - every process marks where its sandbox would begin, so the survey
      can say for each utility service what capability mode would refuse
      it. That is what decides which services can be confined. Its first
-     answers: the print compositor asks for one file after its start,
+     answers, on the test build: the print compositor asks for one file after its start,
      and the storage service for nothing by path, because the browser
      already hands it its files. Both can be tried under the lockdown.
 
@@ -484,13 +555,15 @@ says what the release does and, apart from it, what the test build of
 5. **Signed releases.** In place from 0.20.3.19 (12 November 2026): the
    release tool signs and refuses to publish unsigned, `install.sh`
    verifies before it installs, and the first signed release verifies as
-   GitHub serves it. Still to do: move from the key file on the build
-   machine to the two hardware tokens, before the key file stops being
-   accepted at the end of 2026; and publish the fingerprint somewhere
-   this repository's credentials do not reach. After that, a signed
+   GitHub serves it. The first hardware token's key is accepted
+   beside the key file since 7 December 2026; the key file stops being
+   accepted on 1 January 2027. Still to do: withdraw the key file once
+   a release signed with the token is out, add the second token, and
+   publish the fingerprints somewhere this repository's credentials do
+   not reach. After that, a signed
    package repository, so that `pkg upgrade` updates Beryllium.
 6. **Assurance.** A FreeBSD test machine for CI, review records for the
-   217 imported FreeBSD patches on security paths, and the allocator
+   223 imported FreeBSD patches on security paths, and the allocator
    hardening flags the review named as the main deficit.
 7. **WebGPU** finds no adapter. Chromium gives Linux and BSD a WebGPU
    adapter only when the GPU process uses Vulkan, which it does not here.
@@ -603,8 +676,17 @@ set it, and the launcher will not start the browser without it.
 - **WebGPU** is off from 0.20.3.21. Switched on with
   `--enable-features=WebGPUService`, it finds no adapter, as in every
   earlier release, where it was on.
-- **`beryllium://sandbox` shows a starting renderer as not confined.**
-  With the lockdown on, a renderer the browser has just launched is
+- **`pkg add` says `Missing shlib libsndio.so.9.0 required by
+  beryllium`.** 0.22.7.24 was built with sndio 1.11.0, and a machine
+  whose packages are older than the first days of December 2026 has
+  sndio 1.10.0. `pkg add` does not update a dependency that is already
+  installed. `sh install.sh` updates Beryllium's dependencies first;
+  by hand, `pkg upgrade sndio` (or a full `pkg upgrade`) and then the
+  `pkg add` again.
+- **In 0.20.3.21, `beryllium://sandbox` shows a starting renderer as
+  not confined.** Corrected in 0.22.7.24, where the page calls such a
+  renderer "not yet (starting)" and counts it apart. In 0.20.3.21,
+  with the lockdown on, a renderer the browser has just launched is
   listed as "capability mode by the kernel: no" and "attested at
   connect: no" until it has locked down, which takes a moment. The page
   is written while its own renderer is starting, so each time it is
@@ -612,9 +694,7 @@ set it, and the launcher will not start the browser without it.
   summary counts it as not in capability mode. The line is true of that
   instant and reads like a failure. Reload the page, or run
   `procstat -s` on the process ID: the renderer is confined by then, or
-  it was ended. The correction is in the test build 0.20.3.22 and will
-  be in the next release: the page calls such a renderer "not yet
-  (starting)" and counts it apart. The suite's first run on the test
+  it was ended. The suite's first run on the test
   build of 0.20.3.21 failed on this: its test compared the page with a
   `procstat` reading made a moment later. The test was corrected the
   same evening (15 November 2026) to judge a renderer caught starting
@@ -625,6 +705,8 @@ set it, and the launcher will not start the browser without it.
   `toDataURL`, `toBlob` or `convertToBlob`. 0.20.3.18 adds WebGL
   `readPixels` in its usual format. Still without noise in 0.20.3.18 and
   in 0.20.3.19, 0.20.3.20 and 0.20.3.21, whose noise code is the same,
+  and in 0.22.7.24, where the same patches were moved to Helium 0.22.7
+  and the battery has not been run again,
   measured on 0.20.3.18 in 60
   readbacks of 60 each (12 November 2026): a canvas copied
   into a video frame, and a canvas read through WebGL one pixel at a
@@ -655,10 +737,13 @@ set it, and the launcher will not start the browser without it.
   not in the package). 0.20.3.18 then passed with the corrected check:
   340 lines read, the whole log; a lockdown report from each of the
   eight renderers, each with one thread; no refused descriptor. 0.20.3.19
-  passed the same way, with 310 lines, and the released package of
-  0.20.3.21 with 315. Releases before 0.20.3.18 have not been run again.
+  passed the same way, with 310 lines, the released package of
+  0.20.3.21 with 315, and 0.22.7.24 with 343. Releases before 0.20.3.18
+  have not been run again.
 - **YouTube under the test suite.** YouTube plays in ordinary use
-  (checked by hand on 0.20.3.17). In the suite's session, a new profile
+  (checked by hand on 0.20.3.17; not checked again on 0.22.7.24, which
+  has a new Chromium, and the suite's YouTube test was not run on it).
+  In the suite's session, a new profile
   driven over DevTools, the video plays for about 45 seconds and then
   YouTube's streaming server rejects the session: the player shows
   "Something went wrong. Refresh or try again later." (error code
@@ -754,8 +839,8 @@ run the package (`160amd64` for 16.0-CURRENT, `151amd64` for 15.1).
 The tree builds 0.22.7.24, on Chromium 158.0.8127.107 and Helium
 0.22.7. Its predecessor 0.22.7.23, the same sources without one patch,
 was built on 7 December 2026;
-[plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) sections 9 to 13 say what
-the move to Chromium 158 needed and what the first build and its tests
+[plan/11](plan/11-MAINTENANCE-AND-RELEASE.md) sections 9 to 14 say what
+the move to Chromium 158 needed and what the two builds and their tests
 showed.
 
 ## Why Beryllium exists
