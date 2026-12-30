@@ -1489,14 +1489,14 @@ priority = "must"
 phase = 1
 implemented = "done"
 built = "no"
-tested = "passing"
-where = ["patches/privacy/beryllium-services-off-by-default.patch"]
-tests = ["freebsd/tools/tests/test_no_builtin_servers.py",
+tested = "written"
+where = ["patches/privacy/beryllium-service-url-schemes.patch", "patches/privacy/beryllium-services-off-by-default.patch"]
+tests = ["freebsd/tools/tests/test_service_url_policy.py", "freebsd/tools/tests/test_no_builtin_servers.py",
          "freebsd/tests/browser/tests/test_60_privacy.py::test_services_off_in_a_new_profile",
          "freebsd/tests/browser/tests/test_60_privacy.py::test_switched_on_without_server_contacts_no_one"]
 evidence = "owner, 0.20.3.2 package, suite run 4 Nov 2026: helium.services.enabled=False, no server; services on with consent and no server, 30 s idle: no host contacted; owner, 0.20.3.18, 12 Nov 2026: passes in all seven suite runs of the day; owner, 0.20.3.19 (the code of 0.20.3.18 built again), 12 Nov 2026: passes in both suite runs, one without and one with the lockdown; owner, 0.22.7.24 on Chromium 158, 9 Dec 2026: passes in both suite runs, without the lockdown and with it"
 source = ["plan/01-PROJECT-CHARTER.md D3", "plan/07-PRIVACY-INVARIANTS-PLAN.md §3", "helium/patches/helium/core/services-prefs.patch", "helium/patches/helium/core/onboarding-page.patch"]
-notes = "Fixed in 0.20.3.2: services off in a new profile, no built-in server (Helium's address only if the user enters it in Settings). Release 0.20.3.1 still has Helium's default, held back until the user consents on the setup page. Helium 0.22.7 on Chromium 158.0.8127.107 (5 Dec 2026, the tree for build 0.22.7.23, not built yet): Helium added two built-in addresses, a push server (wss://push.helium.computer/, the default of its web push feature, which is behind a flag) and a component server (https://components.helium.computer/) as a fallback. The patch now empties both: push needs a push server the user entered and the component address falls back to the unreachable dummy. freebsd/tools/tests/test_no_builtin_servers.py applies the patch to Helium's source and checks that, and fails on any host of Helium's that appears in Helium's patches or source in a place nobody has reviewed. Not yet seen in a browser: the two privacy tests have to pass again on the first build."
+notes = "Stored services endpoints now require HTTPS or local HTTP. The scheme and consent decision was tested with synthetic inputs on Linux, pending a native build. Prior evidence applies to the earlier defaults. Fixed in 0.20.3.2: services off in a new profile, no built-in server (Helium's address only if the user enters it in Settings). Release 0.20.3.1 still has Helium's default, held back until the user consents on the setup page. Helium 0.22.7 on Chromium 158.0.8127.107 (5 Dec 2026, the tree for build 0.22.7.23, not built yet): Helium added two built-in addresses, a push server (wss://push.helium.computer/, the default of its web push feature, which is behind a flag) and a component server (https://components.helium.computer/) as a fallback. The patch now empties both: push needs a push server the user entered and the component address falls back to the unreachable dummy. freebsd/tools/tests/test_no_builtin_servers.py applies the patch to Helium's source and checks that, and fails on any host of Helium's that appears in Helium's patches or source in a place nobody has reviewed. Not yet seen in a browser: the two privacy tests have to pass again on the first build."
 
 [[feature]]
 id = "P-SVC-02"

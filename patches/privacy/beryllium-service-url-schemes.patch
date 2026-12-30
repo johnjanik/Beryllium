@@ -1,0 +1,26 @@
+Beryllium: accept HTTPS or local HTTP for the optional services endpoint
+
+Purpose: Check the scheme even for a local host when reading a stored
+  setting. Preserve HTTPS and the loopback HTTP development case. Use
+  Chromium's host classification. The independent push endpoint continues
+  to use its own WebSocket checks. No service is enabled by this patch.
+Stage: 4 (Beryllium series), after beryllium-services-off-by-default.patch.
+Refreshed against: Chromium 158.0.8127.107 and Helium 0.22.7 (9182fe6c).
+  The helper comes from Helium's chromium/ tree. No native build yet.
+Test: freebsd/tools/tests/test_service_url_policy.py and the browser privacy
+  group with fresh profiles (P-SVC-01).
+security-review: required (consent and network endpoint selection)
+
+--- a/components/helium_services/helium_services_helpers.cc
++++ b/components/helium_services/helium_services_helpers.cc
+@@ -50,7 +50,9 @@
+         return std::nullopt;
+     }
+
+-    bool isSecure = user_url.SchemeIs(url::kHttpsScheme) || net::IsLocalhost(user_url);
++    const bool isSecure = user_url.SchemeIs(url::kHttpsScheme) ||
++                          (user_url.SchemeIs(url::kHttpScheme) &&
++                           net::IsLocalhost(user_url));
+     if (!isSecure) {
+         return std::nullopt;
+     }
