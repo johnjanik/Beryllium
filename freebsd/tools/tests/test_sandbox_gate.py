@@ -143,6 +143,11 @@ class CapabilityModeTest(unittest.TestCase):
         with modes({1: False, 2: True}):  # 3 is gone: procstat answers nothing
             t.test_capability_mode_per_process()
 
+    def test_the_browser_alone_cannot_prove_renderer_capability_mode(self):
+        for args, error in [(LOCKDOWN, AssertionError), ([], unittest.SkipTest)]:
+            with self.subTest(args=args), self.assertRaisesRegex(error, "live renderer"):
+                self.run_case(args, {1: False})
+
     def test_gate_fails_on_a_live_unreadable_renderer(self):
         t = case("test_capability_mode_per_process", LOCKDOWN, RENDERERS, grace=1.0)
         with modes({1: False, 2: True, 3: None}), self.assertRaises(AssertionError) as e:
@@ -150,10 +155,37 @@ class CapabilityModeTest(unittest.TestCase):
         self.assertIn("3: 'unreadable'", str(e.exception))
 
 
+class GpuStatusTest(unittest.TestCase):
+    def run_case(self, args, status, actual):
+        t = case("test_gpu_sandbox_claim_matches_kernel", args, [])
+        t.browser.conn.send.side_effect = [
+            {"gpu": {"auxAttributes": status}},
+            {"processInfo": [{"type": "GPU", "id": 9}]},
+        ]
+        with modes({9: actual}):
+            t.test_gpu_sandbox_claim_matches_kernel()
+
+    def test_explicit_false_and_true_must_agree_with_the_kernel(self):
+        for value in [False, True]:
+            self.run_case(LOCKDOWN, {"sandboxed": value}, value)
+            with self.assertRaisesRegex(AssertionError, "does not match"):
+                self.run_case(LOCKDOWN, {"sandboxed": value}, not value)
+
+    def test_missing_or_non_boolean_observations_cannot_confirm_gpu_status(self):
+        for args, error in [(LOCKDOWN, AssertionError), ([], unittest.SkipTest)]:
+            for status in [{}, {"sandboxed": 0}, {"sandboxed": "false"}]:
+                with self.subTest(args=args, status=status), self.assertRaisesRegex(error, "boolean"):
+                    self.run_case(args, status, False)
+            with self.subTest(args=args), self.assertRaisesRegex(error, "procstat"):
+                self.run_case(args, {"sandboxed": False}, None)
+
+
 class PolicyTest(unittest.TestCase):
-    def run_case(self, browser_args, by_pid, rights_by_pid, problems=()):
+    def run_case(self, browser_args, by_pid, rights_by_pid, problems=(), exited=()):
         t = case("test_confined_renderer_descriptors_follow_the_policy", browser_args, RENDERERS)
         with modes(by_pid), \
+                mock.patch.object(sandbox.capsicum, "process_alive",
+                                  side_effect=lambda pid: pid in by_pid and pid not in exited), \
                 mock.patch.object(sandbox.capsicum, "descriptors", return_value=[]), \
                 mock.patch.object(sandbox.capsicum, "socket_peers", return_value={}), \
                 mock.patch.object(sandbox.capsicum, "threads", return_value=[]), \
@@ -161,6 +193,7 @@ class PolicyTest(unittest.TestCase):
                                   side_effect=lambda pid: rights_by_pid.get(pid, {})), \
                 mock.patch.object(sandbox.capsicum, "policy_problems", return_value=list(problems)):
             t.test_confined_renderer_descriptors_follow_the_policy()
+        return t.ctx.note.call_args[0][1]
 
     def test_survey_skips_when_nothing_is_confined(self):
         with self.assertRaises(unittest.SkipTest):
@@ -188,21 +221,21 @@ class PolicyTest(unittest.TestCase):
 
     def test_gate_ignores_a_confined_renderer_that_ended_before_it_was_read(self):
         """modes() answers True for 3 but it is gone when its descriptors are read."""
-        t = case("test_confined_renderer_descriptors_follow_the_policy", LOCKDOWN, RENDERERS)
-        with modes({1: False, 2: True, 3: True}), \
-                mock.patch.object(sandbox.capsicum, "process_alive", side_effect=lambda pid: pid != 3), \
-                mock.patch.object(sandbox.capsicum, "descriptors", return_value=[]), \
-                mock.patch.object(sandbox.capsicum, "socket_peers", return_value={}), \
-                mock.patch.object(sandbox.capsicum, "threads", return_value=[]), \
-                mock.patch.object(sandbox.capsicum, "rights",
-                                  side_effect=lambda pid: RIGHTS_OK if pid == 2 else {}), \
-                mock.patch.object(sandbox.capsicum, "policy_problems", return_value=[]):
-            t.test_confined_renderer_descriptors_follow_the_policy()
-        self.assertIn("ended before they were read: [3]", t.ctx.note.call_args[0][1])
+        note = self.run_case(LOCKDOWN, {2: True, 3: True}, {2: RIGHTS_OK}, exited=[3])
+        self.assertIn("ended before they were read: [3]", note)
 
     def test_gate_fails_when_no_renderer_is_readable(self):
         with self.assertRaises(AssertionError):
             self.run_case(LOCKDOWN, {2: True, 3: True}, {})
+
+    def test_gate_fails_when_every_renderer_ended_before_mode_was_read(self):
+        with self.assertRaisesRegex(AssertionError, "no confined renderer"):
+            self.run_case(LOCKDOWN, {}, {})
+
+    def test_no_descriptor_evidence_when_all_confined_renderers_exit(self):
+        for args, error in [(LOCKDOWN, AssertionError), ([], unittest.SkipTest)]:
+            with self.subTest(args=args), self.assertRaisesRegex(error, "no confined renderer"):
+                self.run_case(args, {2: True, 3: True}, {}, exited=[2, 3])
 
     def test_survey_skips_when_no_renderer_is_readable(self):
         with self.assertRaises(unittest.SkipTest):
@@ -286,6 +319,13 @@ class LogTest(unittest.TestCase):
         with self.assertRaises(AssertionError) as e:
             self.run_case(LOCKDOWN, [self.LOCKED, self.CUT, self.RECEIVED])
         self.assertIn("received descriptors outside the policy", str(e.exception))
+
+    def test_gate_rejects_failed_rights_reduction_and_removal(self):
+        for outcome in ["could not be limited", "could not be stripped"]:
+            failure = "beryllium-sandbox: socket (fd 9) bound for confined renderer pid 2 " + outcome
+            with self.subTest(outcome=outcome), self.assertRaisesRegex(AssertionError, outcome):
+                self.run_case(LOCKDOWN, [failure, self.LOCKED, self.CUT])
+            self.assertIn(failure, self.run_case([], [failure]))
 
     def test_gate_reads_the_whole_log_not_its_end(self):
         """From 0.20.3.13 the browser logs every descriptor it cuts, some
