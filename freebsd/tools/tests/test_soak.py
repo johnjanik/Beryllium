@@ -43,10 +43,16 @@ REPORT = {
     "started": "2026-11-12 01:00:00", "seconds": 189,
     "info": {"beryllium_package": "beryllium-0.20.3.18",
              "renderer_lockdown": "requested (the sandbox tests are a gate)"},
-    "options": {"groups": [], "headless": False},
+    "options": {"groups": [], "headless": False, "browser_args": [soak.LOCKDOWN_SWITCH]},
     "results": [{"test": "tests.test_10_startup.Startup.test_starts", "outcome": "pass"},
-                {"test": "tests.test_80_youtube.YouTube.test_plays", "outcome": "skip"},
-                {"test": "tests.test_50_sandbox.Sandbox.test_policy", "outcome": "pass"}],
+                {"test": "tests.test_80_youtube.YouTube.test_plays", "outcome": "skip"}]
+               + [{"test": test, "outcome": "pass"} for test in sorted(soak.REQUIRED_LOCKDOWN_TESTS)],
+}
+
+
+OPTIONAL_SANDBOX = {
+    "tests.test_50_sandbox.ThreadsAtLockdown.test_threads_at_the_lockdown_point",
+    "tests.test_50_sandbox.ConfinedUtilities.test_confined_utilities_are_confined",
 }
 
 
@@ -73,9 +79,58 @@ class Entry(unittest.TestCase):
         self.assertTrue(e["lockdown"])
         self.assertTrue(e["whole"])
         self.assertFalse(e["headless"])
-        self.assertEqual(e["counts"], {"pass": 2, "skip": 1})
+        self.assertEqual(e["counts"], {"pass": 1 + len(soak.REQUIRED_LOCKDOWN_TESTS), "skip": 1})
         self.assertEqual(e["boot"], 1794382740)
         self.assertTrue(soak.counts_toward_the_bar(e))
+
+    def test_only_the_standard_lockdown_settings_qualify(self):
+        args = suite_run.options(["--lockdown"]).browser_args
+        self.assertEqual(args, REPORT["options"]["browser_args"])
+        for switches in (None, [], args + ["--site-per-process"],
+                         args + ["--isolate-origins=http://localhost"],
+                         [args[0] + ",AnotherFeature"]):
+            with self.subTest(switches=switches):
+                options = dict(REPORT["options"], browser_args=switches)
+                e = soak.entry_from_report(dict(REPORT, options=options), 1, "/r")
+                self.assertEqual(e["outcome"], soak.FAILED)
+                self.assertEqual(soak.tally([entry(), e])[e["package"]]["streak"], 0)
+
+    def test_a_diagnostic_group_can_use_extra_switches(self):
+        options = dict(REPORT["options"], groups=["sandbox"],
+                       browser_args=[soak.LOCKDOWN_SWITCH, "--site-per-process"])
+        e = soak.entry_from_report(dict(REPORT, options=options), 1, "/r")
+        self.assertEqual(e["outcome"], soak.CLEAN)
+        self.assertFalse(soak.counts_toward_the_bar(e))
+
+    def test_the_gate_tracks_the_actual_sandbox_test_names(self):
+        # Discovery loads the cases without starting their browsers.
+        tests = {test.id() for test in suite_run.tests_of(suite_run.load(["sandbox"]))}
+        self.assertEqual(soak.REQUIRED_LOCKDOWN_TESTS, tests - OPTIONAL_SANDBOX)
+
+    def test_a_skipped_required_check_breaks_the_streak(self):
+        for test in soak.REQUIRED_LOCKDOWN_TESTS:
+            with self.subTest(test=test):
+                rows = [dict(r, outcome="skip") if r["test"] == test else r
+                        for r in REPORT["results"]]
+                e = soak.entry_from_report(dict(REPORT, results=rows), 1, "/r")
+                self.assertEqual(e["outcome"], soak.FAILED)
+                self.assertEqual(e["not_passed"], [f"skip {test}"])
+                self.assertEqual(soak.tally([entry(), e])[e["package"]]["streak"], 0)
+
+    def test_skipped_setup_or_missing_results_cannot_prove_the_gate_ran(self):
+        cls = "tests.test_50_sandbox.SandboxHonesty"
+        rows = [r for r in REPORT["results"] if not r["test"].startswith(cls + ".")]
+        rows.append({"test": f"setUpClass ({cls})", "outcome": "skip"})
+        for results in (rows, []):
+            e = soak.entry_from_report(dict(REPORT, results=results), 1, "/r")
+            self.assertEqual(e["outcome"], soak.FAILED)
+            self.assertIn(f"missing {cls}.test_lockdown_log", e["not_passed"])
+
+    def test_optional_sandbox_diagnostics_can_skip_but_cannot_fail(self):
+        for outcome, expected in (("skip", soak.CLEAN), ("ERROR", soak.FAILED)):
+            rows = REPORT["results"] + [{"test": t, "outcome": outcome} for t in OPTIONAL_SANDBOX]
+            e = soak.entry_from_report(dict(REPORT, results=rows), 1, "/r")
+            self.assertEqual(e["outcome"], expected)
 
     def test_a_failure_or_an_error_makes_the_run_not_clean(self):
         for outcome in ("FAIL", "ERROR", "unexpected success"):
@@ -87,10 +142,15 @@ class Entry(unittest.TestCase):
                              [f"{outcome} tests.test_50_sandbox.Sandbox.test_gate"])
 
     def test_some_groups_or_no_lockdown_do_not_count(self):
-        groups = dict(REPORT, options={"groups": ["sandbox"], "headless": False})
-        self.assertFalse(soak.counts_toward_the_bar(soak.entry_from_report(groups, 1, "/r")))
-        plain = dict(REPORT, info=dict(REPORT["info"], renderer_lockdown="not requested"))
-        self.assertFalse(soak.counts_toward_the_bar(soak.entry_from_report(plain, 1, "/r")))
+        results = [{"test": "tests.test_50_sandbox.SandboxHonesty.test_lockdown_log",
+                    "outcome": "skip"}]
+        groups = dict(REPORT, options={"groups": ["sandbox"]}, results=results)
+        plain = dict(REPORT, info=dict(REPORT["info"], renderer_lockdown="not requested"),
+                     results=results)
+        for report in (groups, plain):
+            e = soak.entry_from_report(report, 1, "/r")
+            self.assertFalse(soak.counts_toward_the_bar(e))
+            self.assertEqual(e["outcome"], soak.CLEAN)
 
     def test_a_report_with_no_package_is_still_recorded(self):
         e = soak.entry_from_report(dict(REPORT, info={}), None, "/r")
@@ -163,6 +223,12 @@ class Tally(unittest.TestCase):
         self.assertFalse(soak.tally(runs(soak.BAR_RUNS, soak.BAR_BOOTS, soak.BAR_WINDOWS - 1))
                          [name]["met"])
 
+    def test_an_unidentified_package_cannot_meet_the_bar(self):
+        samples = [entry(boot=i % soak.BAR_BOOTS, package="unknown")
+                   for i in range(soak.BAR_RUNS)]
+        self.assertFalse(soak.tally(samples)["unknown"]["met"])
+        self.assertIn("an identified package", " ".join(soak.tally_lines(samples)))
+
     def test_a_run_with_no_boot_time_adds_no_boot(self):
         t = soak.tally([entry(boot=None), entry(boot=None)])
         self.assertEqual(t["beryllium-0.20.3.18"]["boots"], 0)
@@ -179,9 +245,15 @@ class Tally(unittest.TestCase):
 
 
 class GateMark(unittest.TestCase):
-    """The lockdown gate read the last 200 lines of the lockdown's log
-    until 12 November 2026, the end of it only from 0.20.3.13. A run made
-    then is evidence and is not in the count (plan/18 section 3.2)."""
+    """A streak uses the same checks throughout (plan/18 section 3.2)."""
+
+    def test_gate_two_read_the_log_but_allowed_required_skips(self):
+        self.assertEqual(soak.GATE, 3)
+        old = [entry(gate=2, boot=i % soak.BAR_BOOTS) for i in range(soak.BAR_RUNS)]
+        self.assertEqual(soak.tally(old), {})
+        tally = soak.tally(old + [entry()])["beryllium-0.20.3.18"]
+        self.assertEqual(tally["streak"], 1)
+        self.assertFalse(tally["met"])
 
     def test_a_new_line_carries_the_mark(self):
         self.assertEqual(soak.entry_from_report(REPORT, 100, "/r")["gate"], soak.GATE)
@@ -202,15 +274,13 @@ class GateMark(unittest.TestCase):
 
     def test_the_tally_says_what_it_left_out(self):
         text = "\n".join(soak.tally_lines([entry(gate=None), entry(gate=None), entry()]))
-        self.assertIn("beryllium-0.20.3.18: 2 whole-suite lockdown runs made before the gate "
-                      "read the whole of the lockdown's log (12 November 2026): kept, not "
-                      "counted", text)
+        self.assertIn("beryllium-0.20.3.18: 2 whole-suite lockdown runs excluded from gate 3", text)
         self.assertIn("beryllium-0.20.3.18: 1 whole-suite lockdown runs, 1 clean", text)
         only_old = soak.tally_lines([entry(gate=None)])
-        self.assertIn("1 whole-suite lockdown run made before", only_old[0])
+        self.assertIn("1 whole-suite lockdown run excluded from gate 3", only_old[0])
         self.assertIn("No whole-suite lockdown run that counts", only_old[1])
         # runs that never counted (no lockdown, some groups) are not "left out"
-        self.assertEqual(soak.made_before_the_gate_read_the_whole_log(
+        self.assertEqual(soak.other_gate_runs(
             [entry(lockdown=False, gate=None), entry(whole=False, gate=None)]), {})
 
 

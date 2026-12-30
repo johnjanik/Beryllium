@@ -329,18 +329,19 @@ class GateReadsTheHardening(unittest.TestCase):
 class UntraceableTest(unittest.TestCase):
     METHOD = "test_a_locked_down_renderer_cannot_be_read"
 
-    def case(self, args=LOCKDOWN, hardening=UNTRACEABLE, rights=None, modes=None):
+    def case(self, args=LOCKDOWN, hardening=UNTRACEABLE, rights=None, modes=None, alive=True):
         log = with_hardening(LOG, hardening) if hardening is not None else LOG
         t = gate_case(sandbox.Untraceable, self.METHOD, args, log=log, processes=PROCS)
         rights = {100: {"3": {}}, 201: {}} if rights is None else rights
         self.patches = [
             mock.patch.object(capsicum, "rights", side_effect=lambda pid: rights.get(pid, {})),
             modes_are({201: True} if modes is None else modes),
+            mock.patch.object(capsicum, "process_alive", return_value=alive),
         ]
         return t
 
     def run_case(self, t):
-        with self.patches[0], self.patches[1]:
+        with self.patches[0], self.patches[1], self.patches[2]:
             t.test_a_locked_down_renderer_cannot_be_read()
 
     def test_skipped_without_the_lockdown(self):
@@ -349,6 +350,10 @@ class UntraceableTest(unittest.TestCase):
 
     def test_passes_when_the_browser_is_readable_and_the_renderer_is_not(self):
         self.run_case(self.case())
+
+    def test_no_trace_evidence_when_a_renderer_exits_before_the_read(self):
+        with self.assertRaisesRegex(AssertionError, "no confined renderer to try"):
+            self.run_case(self.case(alive=False))
 
     def test_fails_when_procstat_reads_the_renderer(self):
         with self.assertRaises(AssertionError) as e:
@@ -579,14 +584,15 @@ class ConfinedUtilitiesTest(unittest.TestCase):
 class ChildPrivilegesTest(unittest.TestCase):
     METHOD = "test_children_cannot_gain_privileges"
 
-    def case(self, states):
-        t = gate_case(sandbox.ChildPrivileges, self.METHOD, [], processes=PROCS)
+    def case(self, states, args=(), gone=()):
+        t = gate_case(sandbox.ChildPrivileges, self.METHOD, args, processes=PROCS)
         self.states = mock.patch.object(sandbox, "no_new_privileges",
                                         side_effect=lambda pid: states.get(pid, ""))
+        self.alive = mock.patch.object(capsicum, "process_alive", side_effect=lambda pid: pid not in gone)
         return t
 
     def run_case(self, t):
-        with self.states, mock.patch.object(sandbox.time, "sleep"):
+        with self.states, self.alive, mock.patch.object(sandbox.time, "sleep"):
             t.test_children_cannot_gain_privileges()
 
     def test_proccontrols_answer_is_read(self):
@@ -615,6 +621,22 @@ class ChildPrivilegesTest(unittest.TestCase):
     def test_skipped_where_proccontrol_says_nothing(self):
         with self.assertRaises(unittest.SkipTest):
             self.run_case(self.case({}))
+
+    def test_a_live_child_without_a_reading_is_unverified(self):
+        for args, error in [(LOCKDOWN, AssertionError), ([], unittest.SkipTest)]:
+            with self.subTest(args=args), self.assertRaisesRegex(error, "GPU pid 300"):
+                self.run_case(self.case({201: "enabled", 301: "enabled"}, args))
+
+    def test_gate_needs_a_child_reading_even_if_all_children_exited(self):
+        with self.assertRaisesRegex(AssertionError, "any child process"):
+            self.run_case(self.case({100: "disabled"}, LOCKDOWN, gone=[201, 300, 301]))
+
+    def test_an_exited_utility_does_not_invalidate_observed_children(self):
+        self.run_case(self.case({201: "enabled", 300: "enabled"}, LOCKDOWN, gone=[301]))
+
+    def test_a_missing_reading_never_hides_a_disabled_control_in_a_survey(self):
+        with self.assertRaisesRegex(AssertionError, "GPU pid 300"):
+            self.run_case(self.case({201: "enabled", 300: "disabled"}))
 
 
 if __name__ == "__main__":

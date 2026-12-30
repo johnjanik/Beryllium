@@ -1,0 +1,151 @@
+Beryllium: require successful rights reduction before handing off a descriptor
+
+Purpose: A FreeBSD sender may preserve the shape of a Mojo message with
+  an inert descriptor. Only do so when cap_rights_limit actually removed
+  all rights. If neither reduction succeeds, refuse the entire batch
+  before queueing or writing and report failure to ipcz. At this point
+  all handles are owned by the local vector in Transport::Transmit.
+  A confined child must also stop if its local fallback fails on receive
+  or when creating a socket pair. Keep the existing allowed kinds and
+  diagnostic switch. No extra syscalls on the successful path.
+Stage: 4 (Beryllium series), after beryllium-sender-cut-on-child-links.patch,
+  beryllium-receive-limits-switch.patch and beryllium-utility-lockdown.patch.
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f. Not built on FreeBSD yet.
+Test: freebsd/tools/tests/test_descriptor_policy.py, then test_50_sandbox
+  on FreeBSD with default and sender-only limits. Check Mojo handle lifetime
+  and the ipcz error path on a native test build (S-IPC-01).
+security-review: required (Mojo/ipcz, Capsicum descriptor rights)
+
+--- a/base/posix/capsicum_rights.cc
++++ b/base/posix/capsicum_rights.cc
+@@ -26,6 +26,7 @@
+ #include <cstring>
+ #include <set>
+
++#include "base/check.h"
+ #include "base/command_line.h"
+ #include "base/logging.h"
+ #include "base/no_destructor.h"
+@@ -568,7 +569,7 @@
+   return result;
+ }
+
+-void LimitSentDescriptor(int fd, pid_t peer) {
++bool LimitSentDescriptor(int fd, pid_t peer) {
+   // The browser knows the renderer's pid. Another child sending over a link
+   // the browser marked does not (|peer| is 0); the log line then names no
+   // pid, and the sender is the process that wrote the line.
+@@ -581,17 +582,19 @@
+     if (!LimitDescriptorRights(fd, *kind)) {
+       PLOG(ERROR) << "beryllium-sandbox: " << what << " (fd " << fd
+                   << ") bound for " << to << " could not be limited";
+-      RemoveAllRights(fd);
+-      return;
++      return RemoveAllRights(fd);
+     }
+     VLOG(1) << "beryllium-sandbox: cut " << what << " (fd " << fd
+             << ") bound for " << to;
+-    return;
++    return true;
++  }
++  if (!RemoveAllRights(fd)) {
++    return false;
+   }
+   LOG(ERROR) << "beryllium-sandbox: " << what << " (fd " << fd
+              << ") bound for " << to
+              << ", which it may not hold: every right removed before sending";
+-  RemoveAllRights(fd);
++  return true;
+ }
+
+ // The return addresses up the stack, each as module+offset, read from the
+@@ -653,7 +656,8 @@
+     if (!LimitDescriptorRights(fd, DescriptorKind::kSocket)) {
+       PLOG(ERROR) << "beryllium-sandbox: created socket (fd " << fd
+                   << ") could not be limited";
+-      RemoveAllRights(fd);
++      PCHECK(RemoveAllRights(fd)) << "beryllium-sandbox: socket rights "
++                                     "could not be stripped";
+     }
+   }
+   const char* thread = PlatformThread::GetName();
+@@ -703,13 +707,15 @@
+     if (!LimitDescriptorRights(fd, *kind)) {
+       PLOG(ERROR) << "beryllium-sandbox: received " << what << " (fd " << fd
+                   << ") could not be limited";
+-      RemoveAllRights(fd);
++      PCHECK(RemoveAllRights(fd)) << "beryllium-sandbox: received rights "
++                                     "could not be stripped";
+     }
+     return;
+   }
++  PCHECK(RemoveAllRights(fd)) << "beryllium-sandbox: received rights "
++                                 "could not be stripped";
+   LOG(ERROR) << "beryllium-sandbox: received " << what << " (fd " << fd
+              << "), which a confined process may not hold: every right removed";
+-  RemoveAllRights(fd);
+ }
+
+ }  // namespace base::freebsd
+--- a/base/posix/capsicum_rights.h
++++ b/base/posix/capsicum_rights.h
+@@ -178,7 +178,9 @@
+ // but a compromised renderer need not (plan/06 section 3.2, S-IPC-01).
+ // |peer| is 0 when the sender is another child, which knows from the
+ // transport that the other end is confined and does not know its pid.
+-BASE_EXPORT void LimitSentDescriptor(int fd, pid_t peer);
++// False means neither the normal limit nor removal of all rights was
++// confirmed. The caller must discard the entire transmission.
++[[nodiscard]] BASE_EXPORT bool LimitSentDescriptor(int fd, pid_t peer);
+
+ // True once this process is in capability mode (a process never leaves it).
+ BASE_EXPORT bool InCapabilityMode();
+--- a/mojo/core/ipcz_driver/driver.cc
++++ b/mojo/core/ipcz_driver/driver.cc
+@@ -231,9 +231,15 @@
+       return IPCZ_RESULT_INVALID_ARGUMENT;
+     }
+
+-    transport->Transmit(
++    [[maybe_unused]] const bool sent = transport->Transmit(
+         UNSAFE_TODO(base::span(static_cast<const uint8_t*>(data), num_bytes)),
+         UNSAFE_TODO(base::span(handles, num_handles)));
++#if BUILDFLAG(IS_FREEBSD)
++    // The FreeBSD transport can refuse an entire descriptor batch.
++    if (!sent) {
++      return IPCZ_RESULT_FAILED_PRECONDITION;
++    }
++#endif
+     return IPCZ_RESULT_OK;
+   }
+
+--- a/mojo/core/ipcz_driver/transport.cc
++++ b/mojo/core/ipcz_driver/transport.cc
+@@ -32,6 +32,7 @@
+ #include "third_party/ipcz/include/ipcz/ipcz.h"
+
+ #if BUILDFLAG(IS_FREEBSD)
++#include "base/logging.h"
+ #include "base/posix/capsicum_rights.h"
+ #endif
+
+@@ -448,10 +449,14 @@
+       base::freebsd::IsConfinedPeer(remote_process_.Pid());
+   if (beryllium_to_confined_pid || beryllium_peer_confined_) {
+     for (const PlatformHandle& handle : platform_handles) {
+-      if (handle.is_valid_fd()) {
+-        base::freebsd::LimitSentDescriptor(
+-            handle.GetFD().get(),
+-            beryllium_to_confined_pid ? remote_process_.Pid() : 0);
++      if (handle.is_valid_fd() &&
++          !base::freebsd::LimitSentDescriptor(
++              handle.GetFD().get(),
++              beryllium_to_confined_pid ? remote_process_.Pid() : 0)) {
++        // All handles are owned by platform_handles. Drop them together.
++        PLOG(ERROR) << "beryllium-sandbox: outgoing descriptor rights "
++                       "could not be stripped";
++        return false;
+       }
+     }
+   }

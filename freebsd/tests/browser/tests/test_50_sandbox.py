@@ -33,7 +33,7 @@ def no_new_privileges(pid, run=None):
     The kernel answers this for any process the asker may see, so a
     renderer that has disabled tracing of itself answers too."""
     run = run or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True,
-                                             timeout=10).stdout)
+                                             timeout=10, check=True).stdout)
     try:
         said = run(["proccontrol", "-m", "nonewprivs", "-q", "-p", str(pid)]).strip()
     except (OSError, subprocess.SubprocessError):
@@ -69,8 +69,6 @@ class ChildPrivileges(BrowserTest):
                             f"{ {'enabled': 'ruled out', 'disabled': 'possible'}.get(state, 'not read') }"
                             for pid, (kind, state) in sorted(said.items())))
         children = {pid: v for pid, v in said.items() if v[0] != "browser" and v[1]}
-        if not children:
-            self.skipTest("proccontrol(1) said nothing about any child process")
         version = capsicum.installed_version()
         if version and version < BUILD_22 and not any(s == "enabled" for _, s in children.values()):
             self.skipTest("this build's children do not give up new privileges "
@@ -79,6 +77,16 @@ class ChildPrivileges(BrowserTest):
                             if state != "enabled")
         self.assertEqual(open_to_it, [], "child processes that could still gain privileges "
                                          "by executing a set-user-ID file")
+        # A short-lived utility may have exited since the browser listed it.
+        # Require at least one reading and account for every live child.
+        unread = sorted(f"{kind} pid {pid}" for pid, (kind, state) in said.items()
+                        if kind != "browser" and not state and capsicum.process_alive(pid))
+        if unread or not children:
+            why = ("proccontrol(1) could not read " + ", ".join(unread) if unread else
+                   "proccontrol(1) said nothing about any child process")
+            if capsicum.lockdown_requested(self.ctx.options):
+                self.fail(why)
+            self.skipTest(why)
 
 
 class Gate(BrowserTest):
@@ -190,6 +198,8 @@ class Gate(BrowserTest):
             lines += [f"    {x}" for x in notes]
         if gone:
             lines.append(f"renderers that ended before they were read: {gone}")
+        if len(gone) == len(confined):
+            self.unavailable("no confined renderer remained for descriptor inspection")
         if unread and len(unread) + len(gone) == len(confined):
             self.unavailable("procstat could not read renderer descriptors "
                              "(security.bsd.unprivileged_proc_debug=0?)")
@@ -208,15 +218,15 @@ class SandboxHonesty(Gate):
         self.browser.new_page(self.ctx.fixtures().url("busy.html"))
         procs = self.browser.conn.send("SystemInfo.getProcessInfo")["processInfo"]
         modes = self.renderer_modes(procs)
-        rows = [(p["type"], p["id"], modes.get(p["id"], capability_mode(p["id"])))
+        rows = [(p["type"], p["id"], modes[p["id"]] if p["type"] == "renderer"
+                 else capability_mode(p["id"]))
                 for p in procs]
         words = {True: "yes", False: "no", None: "unknown", "gone": "ended before it was read"}
         self.note("\n".join(f"{t:<10} pid {pid:<7} capability mode: {words[c]}"
                             for t, pid, c in rows))
-        if not any(c in (True, False) for _, _, c in rows):
-            self.unavailable("procstat gave no answer")
+        if not any(isinstance(mode, bool) for mode in modes.values()):
+            self.unavailable("procstat gave no capability mode for any live renderer")
         if self.strict():
-            self.assertTrue(modes, "no renderer to check")
             self.assertEqual(self.unconfined(modes), {},
                              f"renderers not in capability mode {self.GRACE_SECONDS:g} s after "
                              "the browser listed them, or unreadable, although the lockdown "
@@ -232,8 +242,11 @@ class SandboxHonesty(Gate):
         actual = capability_mode(gpu[0]["id"])
         self.note(f"GPU process pid {gpu[0]['id']}: claims sandboxed={claim}, "
                   f"kernel capability mode={actual}")
-        self.assertIsNotNone(actual, "procstat could not read the GPU process")
-        self.assertEqual(bool(claim), bool(actual),
+        if not isinstance(claim, bool):
+            self.unavailable("the browser did not report a boolean GPU sandbox status")
+        if actual is None:
+            self.unavailable("procstat could not read the GPU process")
+        self.assertEqual(claim, actual,
                          "the browser's sandbox claim does not match the kernel (RT-17)")
 
     def test_renderers_hold_no_directories_or_writable_files(self):
@@ -630,8 +643,13 @@ class Untraceable(Gate):
             self.before_build_22("no lockdown line says what the renderer gave up (hardening=)")
         browser_pid = next((p["id"] for p in procs if p["type"] == "browser"), None)
         own = len(capsicum.rights(browser_pid)) if browser_pid else 0
-        readable = {pid: len(capsicum.rights(pid)) for pid in renderers
-                    if modes.get(pid) is True}
+        readable = {}
+        for pid in renderers:
+            if modes.get(pid) is True:
+                count = len(capsicum.rights(pid))
+                # A process that exited would also have no readable table.
+                if count or capsicum.process_alive(pid):
+                    readable[pid] = count
         self.note(f"the browser's own descriptors read by procstat: {own}"
                   + "\n" + "\n".join(
                       f"renderer {pid}: capability mode "

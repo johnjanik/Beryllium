@@ -5,10 +5,11 @@ when the renderer lockdown may become the default.
 plan/18 section 3.2 (P7) wants "the suite passes the gate on every run" to
 be a number fixed before the runs are made. The owner left the number to
 this file on 11 November 2026: BAR_RUNS whole-suite lockdown runs in a row
-with nothing failing, on one package version, over at least BAR_BOOTS
-boots, at least BAR_WINDOWS of them with windows open (a headless run
-skips the toolbar tests). A whole run takes about three minutes, so a
-night is enough for the runs and the boots are what take days.
+with all required sandbox checks passing and nothing failing, on one
+package version, over at least BAR_BOOTS boots. At least BAR_WINDOWS
+runs must have windows open (a headless run skips the toolbar tests).
+A whole run takes about three minutes, so a night is enough for the
+runs and the boots are what take days.
 
 Every run adds one line to the ledger. A run of some groups only, or one
 without the lockdown, is recorded and does not count either way. A run
@@ -31,12 +32,32 @@ BAR_WINDOWS = 20
 # many seconds is taken to hang, and is stopped with its browsers.
 RUN_TIMEOUT = 30 * 60
 
-# What the lockdown gate checked when a run was made, written into its
-# ledger line. 2: the gate reads the whole of the lockdown's log (12
-# November 2026). Before that it read the last 200 lines, which from
-# 0.20.3.13 was the end of the log only; such a run carries no mark, is
-# kept in the ledger, and is not counted (plan/18 section 3.2).
-GATE = 2
+# Gate 2 began reading the entire lockdown log on 12 November 2026.
+# Gate 3 requires live renderer evidence and a result for each required
+# check. Keep the older ledger lines as history (plan/18 section 3.2).
+GATE = 3
+LOCKDOWN_SWITCH = "--enable-features=BerylliumCapsicumRenderer"
+
+# Match the test IDs recorded by runner.Result. A class skipped at setup
+# produces no result for any of its methods. Require positive evidence so
+# that this case and omitted tests also interrupt a streak. The debugger
+# survey and the experimental utility that may never start are optional.
+REQUIRED_LOCKDOWN_TESTS = frozenset({
+    "tests.test_50_sandbox.Processes.test_process_list",
+    "tests.test_50_sandbox.ChildPrivileges.test_children_cannot_gain_privileges",
+    "tests.test_50_sandbox.SandboxHonesty.test_capability_mode_per_process",
+    "tests.test_50_sandbox.SandboxHonesty.test_gpu_sandbox_claim_matches_kernel",
+    "tests.test_50_sandbox.SandboxHonesty.test_renderers_hold_no_directories_or_writable_files",
+    "tests.test_50_sandbox.SandboxHonesty.test_confined_renderer_descriptors_follow_the_policy",
+    "tests.test_50_sandbox.SandboxHonesty.test_sandbox_page_matches_the_kernel",
+    "tests.test_50_sandbox.SandboxHonesty.test_lockdown_log",
+    "tests.test_50_sandbox.SandboxHonesty.test_renderer_shared_memory_is_anonymous_and_limited",
+    "tests.test_50_sandbox.SenderAlone.test_the_senders_cut_alone_keeps_the_policy",
+    "tests.test_50_sandbox.Untraceable.test_a_locked_down_renderer_cannot_be_read",
+    "tests.test_50_sandbox.TrapReport.test_nothing_is_refused_after_the_lockdown",
+    "tests.test_50_sandbox.UnconfinedRenderer.test_an_unconfined_renderer_is_ended",
+    "tests.test_51_sandbox.SiteIsolation.test_cross_site_iframe_has_its_own_target",
+})
 
 CLEAN = "clean"
 FAILED = "failed"
@@ -84,19 +105,31 @@ def entry_from_report(report, boot, results):
     """The ledger line for a finished run, from its report.json."""
     options = report.get("options", {})
     info = report.get("info", {})
+    lockdown = str(info.get("renderer_lockdown", "")).startswith("requested")
+    whole = not options.get("groups")
+    required = REQUIRED_LOCKDOWN_TESTS if lockdown and whole else frozenset()
+    seen = set()
     counts = {}
     not_passed = []
+    # A diagnostic override can supply a property we need to observe in
+    # the package itself, e.g. --site-per-process. Check the arguments
+    # supplied to the runner, in addition to its recorded test outcomes.
+    if required and options.get("browser_args") != [LOCKDOWN_SWITCH]:
+        not_passed.append("expected only the renderer lockdown switch")
     for r in report.get("results", []):
-        counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
-        if r["outcome"] not in ("pass", "skip"):
-            not_passed.append(f"{r['outcome']} {r['test']}")
+        test, outcome = r["test"], r["outcome"]
+        seen.add(test)
+        counts[outcome] = counts.get(outcome, 0) + 1
+        if outcome != "pass" and (outcome != "skip" or test in required):
+            not_passed.append(f"{outcome} {test}")
+    not_passed.extend(f"missing {test}" for test in sorted(required - seen))
     return {
         "started": report.get("started", ""),
         "seconds": report.get("seconds", 0),
         "boot": boot,
         "package": info.get("beryllium_package", "") or "unknown",
-        "lockdown": str(info.get("renderer_lockdown", "")).startswith("requested"),
-        "whole": not options.get("groups"),
+        "lockdown": lockdown,
+        "whole": whole,
         "headless": bool(options.get("headless")),
         "gate": GATE,
         "outcome": FAILED if not_passed else CLEAN,
@@ -157,11 +190,11 @@ def whole_lockdown_run(entry):
 
 
 def counts_toward_the_bar(entry):
-    """A whole-suite lockdown run whose gate read the whole log."""
-    return whole_lockdown_run(entry) and entry.get("gate", 1) >= GATE
+    """A whole-suite lockdown run made with the current checks."""
+    return whole_lockdown_run(entry) and entry.get("gate") == GATE
 
 
-def made_before_the_gate_read_the_whole_log(entries):
+def other_gate_runs(entries):
     """{package: number} of whole-suite lockdown runs kept and not counted."""
     out = {}
     for e in entries:
@@ -194,10 +227,10 @@ def tally(entries):
             p["boots"] = set()
             p["windows"] = 0
             p["last_bad"] = e
-    for p in packages.values():
+    for name, p in packages.items():
         p["boots"] = len(p["boots"] - {None})
-        p["met"] = (p["streak"] >= BAR_RUNS and p["boots"] >= BAR_BOOTS
-                    and p["windows"] >= BAR_WINDOWS)
+        p["met"] = (bool(name) and name != "unknown" and p["streak"] >= BAR_RUNS
+                    and p["boots"] >= BAR_BOOTS and p["windows"] >= BAR_WINDOWS)
     return packages
 
 
@@ -205,7 +238,7 @@ def tally_lines(entries, only=None):
     """The tally in words; only: one package version, for the line a
     repeat prints after each run."""
     packages = tally(entries)
-    earlier = made_before_the_gate_read_the_whole_log(entries)
+    earlier = other_gate_runs(entries)
     if only is not None:
         packages = {k: v for k, v in packages.items() if k == only}
         earlier = {k: v for k, v in earlier.items() if k == only}
@@ -213,9 +246,8 @@ def tally_lines(entries, only=None):
             return []
     lines = []
     for name, n in earlier.items():
-        lines.append(f"{name}: {n} whole-suite lockdown run{'' if n == 1 else 's'} made before "
-                     "the gate read the whole of the lockdown's log (12 November 2026): kept, "
-                     "not counted")
+        lines.append(f"{name}: {n} whole-suite lockdown run{'' if n == 1 else 's'} "
+                     f"excluded from gate {GATE} because the checks differed")
     if not packages:
         return lines + ["No whole-suite lockdown run that counts in the ledger yet "
                         "(make one with: run --lockdown, or many with: "
@@ -227,6 +259,8 @@ def tally_lines(entries, only=None):
                      f"(over {p['boots']} boot{'' if p['boots'] == 1 else 's'}, "
                      f"{p['windows']} with windows)")
         short = []
+        if not name or name == "unknown":
+            short.append("an identified package")
         if p["streak"] < BAR_RUNS:
             short.append(f"{BAR_RUNS - p['streak']} more runs")
         if p["boots"] < BAR_BOOTS:
