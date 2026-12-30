@@ -589,6 +589,25 @@ class ChildPrivilegesTest(unittest.TestCase):
         with self.states, mock.patch.object(sandbox.time, "sleep"):
             t.test_children_cannot_gain_privileges()
 
+    def lockdown_case(self, states):
+        t = self.case(states)
+        t.ctx.options.browser_args = LOCKDOWN
+        return t
+
+    def test_lockdown_requires_every_live_child(self):
+        with mock.patch.object(capsicum, "process_alive", return_value=True):
+            with self.assertRaisesRegex(AssertionError, "utility pid 301"):
+                self.run_case(self.lockdown_case({201: "enabled", 300: "enabled"}))
+
+    def test_lockdown_allows_exited_helper_and_unreadable_browser(self):
+        with mock.patch.object(capsicum, "process_alive", return_value=False):
+            self.run_case(self.lockdown_case({201: "enabled", 300: "enabled"}))
+
+    def test_lockdown_requires_renderer_evidence_even_after_exit(self):
+        with mock.patch.object(capsicum, "process_alive", return_value=False):
+            with self.assertRaisesRegex(AssertionError, "no renderer privilege state"):
+                self.run_case(self.lockdown_case({300: "enabled"}))
+
     def test_proccontrols_answer_is_read(self):
         self.assertEqual(sandbox.no_new_privileges(1, run=lambda cmd: "enabled\n"), "enabled")
         self.assertEqual(sandbox.no_new_privileges(1, run=lambda cmd: "disabled\n"), "disabled")
