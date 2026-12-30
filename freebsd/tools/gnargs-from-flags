@@ -107,10 +107,39 @@ def substitute(value, variables, where):
     return _PLACEHOLDER_RE.sub(repl, value)
 
 
-def load_privacy_keys(path):
+def _policy(path):
+    """Read a flat policy without silently accepting repeated keys."""
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise GnArgsError(f"{path}: duplicate key {key!r}")
+            result[key] = value
+        return result
+
     with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    return {k: v for k, v in data.items() if not k.startswith("_")}
+        data = json.load(f, object_pairs_hook=unique)
+    if not isinstance(data, dict):
+        raise GnArgsError(f"{path}: expected a policy object")
+    entries = {}
+    for key, value in data.items():
+        if key.startswith("_"):
+            continue
+        if not _KEY_RE.fullmatch(key) or not isinstance(value, str) or not value.strip():
+            raise GnArgsError(f"{path}: invalid policy entry {key!r}")
+        entries[key] = value
+    return entries
+
+
+def load_privacy_keys(path):
+    entries = _policy(path)
+    if not entries:
+        raise GnArgsError(f"{path}: empty privacy policy")
+    for key, value in entries.items():
+        # Only the literal types in the reviewed privacy record are allowed.
+        if value not in ('""', 'true', 'false') and not re.fullmatch(r"0|[1-9][0-9]*", value):
+            raise GnArgsError(f"{path}: invalid privacy literal for {key}")
+    return entries
 
 
 PRIVACY_SOURCE = "freebsd/privacy/gn-privacy-keys.json"
@@ -120,9 +149,7 @@ def load_port_keys(path):
     """Keys the port decides: {key: reason}. No file means none."""
     if not path or not os.path.exists(path):
         return {}
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    return {k: v for k, v in data.items() if not k.startswith("_")}
+    return _policy(path)
 
 
 def yield_port_keys(helium, port_keys, privacy):

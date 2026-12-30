@@ -69,6 +69,13 @@ class ChildPrivileges(BrowserTest):
                             f"{ {'enabled': 'ruled out', 'disabled': 'possible'}.get(state, 'not read') }"
                             for pid, (kind, state) in sorted(said.items())))
         children = {pid: v for pid, v in said.items() if v[0] != "browser" and v[1]}
+        if capsicum.lockdown_requested(self.ctx.options):
+            # Short-lived helpers can exit between enumeration and proccontrol.
+            unreadable = sorted(f"{kind} pid {pid}" for pid, (kind, state) in said.items()
+                                if kind != "browser" and not state and capsicum.process_alive(pid))
+            self.assertEqual(unreadable, [], "missing privilege state for live children")
+            self.assertTrue(any(kind == "renderer" for kind, _ in children.values()),
+                            "no renderer privilege state observed")
         if not children:
             self.skipTest("proccontrol(1) said nothing about any child process")
         version = capsicum.installed_version()
