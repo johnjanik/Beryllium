@@ -63,8 +63,11 @@ it they are skipped. Useful options:
   pass. Gate 3 requires all 14 checks listed in
   [soak.py](berytest/soak.py) to pass. A missing or skipped required
   result breaks the streak even when the individual unittest command
-  exits successfully. The debugger survey and experimental utility
-  check may skip. Earlier gates remain in the ledger as history. An
+  exits successfully. Only the renderer lockdown switch may be supplied
+  to the browser for these runs. Extra switches such as
+  `--site-per-process` can change the property being measured and reset
+  the streak. Use a named group for diagnostics. The debugger survey
+  and experimental utility check may skip. Earlier gates remain in the ledger as history. An
   unknown package cannot qualify. Keep a separate ledger for each build
   if two binaries use the same version. `run --tally` reads it and
   says, per package version, how many whole-suite lockdown runs in a row

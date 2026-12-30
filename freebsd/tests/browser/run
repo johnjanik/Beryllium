@@ -35,7 +35,7 @@ from berytest import capsicum, context, runner, soak  # noqa: E402
 # Set for the runs a --repeat makes, so that each makes one run and no more.
 REPEAT_CHILD = "BERYTEST_REPEAT_CHILD"
 
-LOCKDOWN_SWITCH = "--enable-features=BerylliumCapsicumRenderer"
+LOCKDOWN_SWITCH = soak.LOCKDOWN_SWITCH
 
 
 def add_lockdown(browser_args):

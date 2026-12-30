@@ -43,7 +43,7 @@ REPORT = {
     "started": "2026-11-12 01:00:00", "seconds": 189,
     "info": {"beryllium_package": "beryllium-0.20.3.18",
              "renderer_lockdown": "requested (the sandbox tests are a gate)"},
-    "options": {"groups": [], "headless": False},
+    "options": {"groups": [], "headless": False, "browser_args": [soak.LOCKDOWN_SWITCH]},
     "results": [{"test": "tests.test_10_startup.Startup.test_starts", "outcome": "pass"},
                 {"test": "tests.test_80_youtube.YouTube.test_plays", "outcome": "skip"}]
                + [{"test": test, "outcome": "pass"} for test in sorted(soak.REQUIRED_LOCKDOWN_TESTS)],
@@ -82,6 +82,25 @@ class Entry(unittest.TestCase):
         self.assertEqual(e["counts"], {"pass": 1 + len(soak.REQUIRED_LOCKDOWN_TESTS), "skip": 1})
         self.assertEqual(e["boot"], 1794382740)
         self.assertTrue(soak.counts_toward_the_bar(e))
+
+    def test_only_the_standard_lockdown_settings_qualify(self):
+        args = suite_run.options(["--lockdown"]).browser_args
+        self.assertEqual(args, REPORT["options"]["browser_args"])
+        for switches in (None, [], args + ["--site-per-process"],
+                         args + ["--isolate-origins=http://localhost"],
+                         [args[0] + ",AnotherFeature"]):
+            with self.subTest(switches=switches):
+                options = dict(REPORT["options"], browser_args=switches)
+                e = soak.entry_from_report(dict(REPORT, options=options), 1, "/r")
+                self.assertEqual(e["outcome"], soak.FAILED)
+                self.assertEqual(soak.tally([entry(), e])[e["package"]]["streak"], 0)
+
+    def test_a_diagnostic_group_can_use_extra_switches(self):
+        options = dict(REPORT["options"], groups=["sandbox"],
+                       browser_args=[soak.LOCKDOWN_SWITCH, "--site-per-process"])
+        e = soak.entry_from_report(dict(REPORT, options=options), 1, "/r")
+        self.assertEqual(e["outcome"], soak.CLEAN)
+        self.assertFalse(soak.counts_toward_the_bar(e))
 
     def test_the_gate_tracks_the_actual_sandbox_test_names(self):
         # Discovery loads the cases without starting their browsers.

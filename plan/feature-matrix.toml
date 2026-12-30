@@ -800,7 +800,7 @@ implemented = "inherited"
 built = "v0.20.3.1-1"
 tested = "written"
 tests = ["freebsd/tests/browser/tests/test_51_sandbox.py::test_cross_site_iframe_has_its_own_target", "freebsd/tools/tests/test_site_isolation.py"]
-notes = "A loopback cross-site iframe and same-origin control check frame targets and document access. Synthetic DevTools replies tested. Process locks and target browser results are still unverified."
+notes = "A loopback cross-site iframe and same-origin control check frame targets and document access. Tested synthetic DevTools replies and Linux Chromium Headless Shell 156. The latter passed only with forced site isolation. FreeBSD process locks and Beryllium results remain unverified."
 planned_test = "functional suite: two sites in two tabs run in two renderers (procstat)"
 source = ["helium-freebsd-security-port-spec.md §13.3", "plan/06-SECURITY-MODEL.md §11"]
 

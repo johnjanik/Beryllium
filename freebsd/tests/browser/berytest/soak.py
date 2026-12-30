@@ -36,6 +36,7 @@ RUN_TIMEOUT = 30 * 60
 # Gate 3 requires live renderer evidence and a result for each required
 # check. Keep the older ledger lines as history (plan/18 section 3.2).
 GATE = 3
+LOCKDOWN_SWITCH = "--enable-features=BerylliumCapsicumRenderer"
 
 # Match the test IDs recorded by runner.Result. A class skipped at setup
 # produces no result for any of its methods. Require positive evidence so
@@ -110,6 +111,11 @@ def entry_from_report(report, boot, results):
     seen = set()
     counts = {}
     not_passed = []
+    # A diagnostic override can supply a property we need to observe in
+    # the package itself, e.g. --site-per-process. Check the arguments
+    # supplied to the runner, in addition to its recorded test outcomes.
+    if required and options.get("browser_args") != [LOCKDOWN_SWITCH]:
+        not_passed.append("expected only the renderer lockdown switch")
     for r in report.get("results", []):
         test, outcome = r["test"], r["outcome"]
         seen.add(test)
