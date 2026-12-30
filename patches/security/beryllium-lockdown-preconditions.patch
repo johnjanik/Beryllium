@@ -1,0 +1,78 @@
+Beryllium: require a single thread and complete setup for requested lockdown
+
+Purpose: On FreeBSD the descriptor sweep needs a stable table. Require the
+  kernel to report one thread before the sweep and reject a failed directory
+  close or rights limit. With hardening enabled, headers lacking the required
+  no-new-privileges control must also fail setup. The existing PCHECK ends
+  the child on failure. This applies to selected utilities and renderers.
+  The normal unconfined path and the browser's launch checks are unchanged.
+Stage: 4 (Beryllium series), after beryllium-unconfined-processes.patch.
+Refreshed against: Chromium 158.0.8127.107, Helium 0.22.7 (9182fe6c),
+  FreeBSD ports e4a0447f. Not built on FreeBSD yet.
+Test: freebsd/tools/tests/test_lockdown_policy.py runs the applied setup
+  with synthetic outcomes. On 16-CURRENT run the sandbox suite in both
+  modes and confirm the startup log and kernel state (S-REN-09).
+security-review: required (sandbox initialization and descriptor inventory)
+
+--- a/sandbox/policy/freebsd/sandbox_freebsd.cc
++++ b/sandbox/policy/freebsd/sandbox_freebsd.cc
+@@ -445,10 +445,8 @@
+ // (content/renderer/renderer_main.cc, the early path every platform but
+ // Windows and macOS takes), so no IO thread runs during the sweep; the
+ // threads that can exist are startup tracing's and the hang watcher's, not
+-// yet started. The lockdown records the thread count at that moment
+-// (|threads|, from kern.proc.pid) so the claim is checked, not assumed, and
+-// ExpectConfinement() turns the receive-path limits on before the snapshot
+-// as a precaution against any thread that does run.
++// yet started. Require a single thread before taking the snapshot, and
++// enable receive-path limits before inspecting the descriptors.
+ struct Confinement {
+   int closed_directories = 0;
+   int limited = 0;
+@@ -486,6 +484,10 @@
+       return false;
+     }
+     *done += "no-new-privileges,";
++#else
++    *violation = "PROC_NO_NEW_PRIVS_CTL is unavailable in this build";
++    errno = ENOSYS;
++    return false;
+ #endif
+     const struct rlimit none = {0, 0};
+     if (setrlimit(RLIMIT_CORE, &none) != 0) {
+@@ -630,7 +632,10 @@
+       return result;
+     }
+     if (*kind == base::freebsd::DescriptorKind::kDirectory) {
+-      close(fd);
++      if (close(fd) != 0) {
++        result.violation = "a directory descriptor could not be closed";
++        return result;
++      }
+       ++result.closed_directories;
+       continue;
+     }
+@@ -643,9 +648,6 @@
+       return result;
+     }
+     if (!base::freebsd::LimitDescriptorRights(fd, *kind)) {
+-      if (errno == EBADF) {
+-        continue;  // closed by another thread since the table was read
+-      }
+       result.violation = "fd " + base::NumberToString(fd) + " (" + what +
+                          "): rights could not be limited";
+       return result;
+@@ -672,6 +674,13 @@
+   // said threads=-1 while the kernel had answered.
+   std::string thread_names;
+   const int threads = ThreadCount(&thread_names);
++  if (threads != 1) {
++    confinement->violation =
++        "expected one thread before the descriptor sweep, observed " +
++        base::NumberToString(threads);
++    errno = EPERM;
++    return false;
++  }
+   base::freebsd::ExpectConfinement();
+   if (base::FeatureList::IsEnabled(kBerylliumCapsicumTrap)) {
+     // The handler first: a trap nobody handles ends the renderer.

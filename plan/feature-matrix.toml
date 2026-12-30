@@ -754,11 +754,12 @@ priority = "must"
 phase = 2
 implemented = "partial"
 built = "no"
-tested = "planned"
-where = ["freebsd/ports/www/beryllium-devel/Makefile"]
+tested = "written"
+tests = ["freebsd/tools/tests/test_lockdown_policy.py"]
+where = ["freebsd/ports/www/beryllium-devel/Makefile", "patches/security/beryllium-lockdown-preconditions.patch"]
 planned_test = "sandbox suite: injected setup failure is fatal and logged; no fallback to an unrestricted renderer"
 source = ["helium-freebsd-security-port-spec.md §2.3", "plan/06-SECURITY-MODEL.md §3.4", "plan/01-PROJECT-CHARTER.md D5"]
-notes = "The devel port exists; the opt-in lockdown fails closed when requested; the build flag beryllium_sandbox_required (production default on) does not exist yet."
+notes = "The one-package decision in plan/18 supersedes the separate package goal. Requested lockdown now requires a single thread, successful directory closes and rights reductions, and no-new-privileges support with hardening selected. Synthetic setup tests only. No native build of this change. The default remains off."
 
 [[feature]]
 id = "S-REN-10"
