@@ -283,6 +283,12 @@ the withdrawal and still names the key file's key, as accepted until
 
 ## Reviews
 
+Read the [FreeBSD security architecture](docs/security/SECURITY_ARCHITECTURE.md)
+and [control matrix](docs/security/SECURITY_CONTROL_MATRIX.md) for the scope
+of each protection. The [test plan](docs/security/SECURITY_TEST_PLAN.md)
+and [change record](docs/security/SECURITY_CHANGELOG.md) separate source
+checks from evidence collected on the target system.
+
 Changes that touch process creation, IPC, file descriptors, shared memory,
 the GPU process, the network service or sandbox setup are marked
 `security-review: required` in their patch header and need a second

@@ -2,7 +2,21 @@
 
 **Baseline** [87cd85e](https://github.com/johnjanik/Beryllium/tree/87cd85ec558d41edd95865941f839f8da290b4cf), FreeBSD 16.0-CURRENT amd64. [Architecture](SECURITY_ARCHITECTURE.md) describes the build and trust boundaries. [Changelog](SECURITY_CHANGELOG.md) records changes after this review. Reassess both on every rebase.
 
-**Implemented** means present for the stated scope in source. **Partial** includes conditional controls and inherited controls awaiting target evidence. **Unsupported** means this platform has no equivalent implementation in this build. **Absent** means no project control was found. All facts below are source observations unless explicitly attributed. Every test in the final column is an acceptance requirement, not a claim that it passed. P0 precedes a security claim or affected release, P1 is next, P2 requires a separate platform trial.
+**Implemented** means present for the stated scope in source. **Partial** includes conditional controls and inherited controls awaiting target evidence. **Unsupported** means this platform has no equivalent implementation in this build. **Absent** means no project control was found. All facts below are source observations unless explicitly attributed. The final column specifies acceptance requirements. See the test record for actual outcomes. P0 precedes a security claim or affected release, P1 is next, P2 requires a separate platform trial.
+
+## Current implementation since the baseline
+
+| Controls | Change under review | Status pending target evidence |
+| --- | --- | --- |
+| 01–03 | [Startup preconditions](../../patches/security/beryllium-lockdown-preconditions.patch) make missing single-thread evidence, a failed directory close, a failed rights limit and missing required privilege support fatal in requested setup. | **Partial**. Opt-in only. Check startup compatibility on FreeBSD. |
+| 06–07 | [Descriptor policy](../../patches/security/beryllium-checked-descriptor-limits.patch) requires confirmed reduction or removal before a confined handoff. | **Partial**. Confirm handle disposal, link shutdown and legitimate file grants on target. |
+| 01–03, 06–10, 12 | [Browser tests](../../freebsd/tests/browser/tests/) require live evidence in strict mode and add local iframe and web permission cases. [Gate 3](../../freebsd/tests/browser/berytest/soak.py) checks the required results and supplied options. | **Partial**. The new tests do not establish native isolation or extension grants. |
+| 13–14 | [ELF inspector](../../freebsd/tools/check-elf-hardening) and GN input assertions are implemented. | **Partial**. Staged executable, effective flags and loaded code remain unverified. |
+| 17 | [Service URL validation](../../patches/privacy/beryllium-service-url-schemes.patch) confines the configured service endpoint to HTTPS or local HTTP. | **Implemented** at the helper. Integrated traffic coverage remains **partial**. |
+
+All other baseline dispositions stand. This branch adds no runtime jail, MAC policy, GPU or network service sandbox. The [roadmap](HARDENING_ROADMAP.md) assigns the outstanding work.
+
+## Baseline review
 
 Paths below use [S](../../patches/security/) for `patches/security/beryllium-<name>.patch`, [P](../../freebsd/ports/www/beryllium/) for the Beryllium port, [H](https://github.com/imputnet/helium/tree/9182fe6c33ea1a8d6cd6e2ee698579e626889ddc/patches) for pinned Helium patches and [T](../../freebsd/tools/) for tools. Numbers also identify cases in the [test plan](SECURITY_TEST_PLAN.md).
 

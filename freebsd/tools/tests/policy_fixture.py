@@ -32,7 +32,7 @@ def function(source, signature):
 
 
 def exercise(source, *options):
-    """No system policy calls. The fixture supplies all platform operations."""
+    """Build and run one small fixture in a disposable child process."""
     if not shutil.which("c++"):
         raise unittest.SkipTest("need a C++17 compiler")
     with tempfile.TemporaryDirectory() as tmp:
