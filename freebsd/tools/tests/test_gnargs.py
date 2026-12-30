@@ -91,6 +91,28 @@ class PolicyTests(unittest.TestCase):
         self.addCleanup(fx.dir.cleanup)
         return fx
 
+    def test_bad_policy_stops_check_and_generation_without_output(self):
+        fx = self.fixture("")
+        for raw in ('[]', '{}', '{"_comment":"only"}', '{"bad key":"false"}',
+                    '{"a":false}', '{"a":"false","a":"true"}',
+                    '{"a":"false extra"}', '{"a":"01"}'):
+            with open(fx.privacy, "w") as f:
+                f.write(raw)
+            for command in ("check", "gen"):
+                with self.subTest(raw=raw, command=command):
+                    status, out, err = fx.main(command)
+                    self.assertEqual(status, 1)
+                    self.assertEqual(out, "")
+                    self.assertIn(fx.privacy, err)
+
+    def test_port_keys_require_unique_keys_and_reasons(self):
+        fx = self.fixture("")
+        for raw in ('{"a":"one","a":"two"}', '{"a":" "}'):
+            with open(fx.port_keys, "w") as f:
+                f.write(raw)
+            with self.assertRaises(gnargs.GnArgsError):
+                fx.collect()
+
     def test_clean_merge(self):
         fx = self.fixture("use_lld=true\n")
         args, origin = fx.collect(["use_sndio=true"])
@@ -270,6 +292,18 @@ class RepositoryTests(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(os.path.join(REPO, "helium", "flags.gn")),
                          "helium submodule not checked out")
+    def test_reviewed_privacy_baseline(self):
+        # Independent of the file used to generate build arguments.
+        expected = dict.fromkeys((
+            "enable_hangout_services_extension", "enable_mdns", "enable_remoting",
+            "enable_reporting", "enable_service_discovery", "use_official_google_api_keys",
+            "use_unofficial_version_number"), "false")
+        expected.update(chrome_pgo_phase="0", safe_browsing_mode="0",
+                        disable_fieldtrial_testing_config="true", google_api_key='""',
+                        google_default_client_id='""', google_default_client_secret='""')
+        path = os.path.join(REPO, "freebsd", "privacy", "gn-privacy-keys.json")
+        self.assertEqual(gnargs.load_privacy_keys(path), expected)
+
     def test_repository_check(self):
         self.assertEqual(gnargs.main(["check", "--repo", REPO]), 0)
 
