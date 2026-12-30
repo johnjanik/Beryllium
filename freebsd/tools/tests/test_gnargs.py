@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 
@@ -294,6 +295,26 @@ class RepositoryTests(unittest.TestCase):
         for key, want in privacy.items():
             self.assertEqual(d["args"].get(key), want, key)
         self.assertEqual(d["stale_port_keys"], [])
+
+    @unittest.skipUnless(os.path.exists(os.path.join(REPO, "helium", "flags.gn")),
+                         "helium submodule not checked out")
+    def test_freebsd_release_compiler_requests(self):
+        # Only the GN input contract. The actual compiler command lines
+        # and the staged binary need separate evidence.
+        with open(os.path.join(REPO, "freebsd", "ports", "www", "beryllium", "Makefile")) as f:
+            port = f.read().replace("\\\n", " ")
+        defaults = re.search(r"^OPTIONS_DEFAULT=(.*)$", port, re.M).group(1).split()
+        self.assertNotIn("DEBUG", defaults)
+        release = re.search(r"^DEBUG_VARS_OFF=(.*)$", port, re.M).group(1)
+        options = re.findall(r"GN_OPTION_ARGS\+=(\S+)", release)
+        with open(os.path.join(REPO, "flags.freebsd.gn")) as f:
+            names = set(gnargs._PLACEHOLDER_RE.findall(f.read()))
+        args = gnargs.collect_details(REPO, options, {n: "x" for n in names})["args"]
+        for key in ("is_clang", "use_lld", "is_official_build", "enable_rust",
+                    "use_partition_alloc"):
+            self.assertEqual(args.get(key), "true", key)
+        self.assertEqual(args.get("is_debug"), "false")
+        self.assertNotEqual(args.get("is_component_build"), "true")
 
     def test_port_api_key_not_in_fragment(self):
         with open(os.path.join(REPO, "flags.freebsd.gn")) as f:

@@ -1416,10 +1416,12 @@ title = "Binary hardening audit"
 need = "ASLR, stack protector, PIE and RELRO are on, and no diagnostics are weakened."
 priority = "must"
 phase = 1
-implemented = "todo"
+implemented = "partial"
 built = "no"
-tested = "planned"
-planned_test = "build suite: readelf checks on the staged binary"
+tested = "written"
+where = ["freebsd/tools/check-elf-hardening"]
+tests = ["freebsd/tools/tests/test_elf_hardening.py", "freebsd/tools/tests/test_gnargs.py::test_freebsd_release_compiler_requests"]
+notes = "Inspect the staged FreeBSD amd64 executable for PIE, non-executable stack, RELRO over the dynamic table, immediate binding and no writable executable load segments. Synthetic headers and GN inputs only so far. Native binary, stack protection, runtime ASLR and compiler diagnostics still need verification."
 source = ["helium-freebsd-security-port-spec.md §11.2"]
 
 [[feature]]

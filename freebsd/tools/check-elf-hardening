@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Inspect the staged FreeBSD amd64 executable without running it.
+
+Pass the browser binary (e.g. /usr/local/share/beryllium/beryllium), not
+the launcher. This checks ELF headers and dynamic flags only. It cannot
+establish live ASLR, page permissions, complete relocation coverage,
+stack canaries, CFI or the properties of loaded libraries.
+
+Exit 0 for all five markers, 1 for missing hardening evidence, 2 for an
+unreadable, ambiguous or unsupported input. Use on trusted build output.
+"""
+
+import argparse
+import os
+import stat
+import struct
+import sys
+from collections import namedtuple
+
+# FreeBSD sys/sys/{elf64,elf_common}.h. Read bounded tables directly so
+# section stripping and different readelf output formats do not matter.
+EHDR = struct.Struct("<16sHHIQQQIHHHHHH")
+PHDR = struct.Struct("<IIQQQQQQ")
+DYN = struct.Struct("<qQ")
+Segment = namedtuple("Segment", "kind flags offset addr paddr filesz memsz align")
+ET_EXEC, ET_DYN, EM_AMD64 = 2, 3, 62
+PT_LOAD, PT_DYNAMIC, PT_INTERP = 1, 2, 3
+PT_GNU_STACK, PT_GNU_RELRO = 0x6474E551, 0x6474E552
+PF_X, PF_W, PF_R = 1, 2, 4
+DT_NULL, DT_FLAGS, DT_FLAGS_1 = 0, 30, 0x6FFFFFFB
+DF_BIND_NOW, DF_1_BIND_NOW, DF_1_PIE = 8, 1, 0x08000000
+
+
+def read_at(f, offset, length):
+    f.seek(offset)
+    data = f.read(length)
+    if len(data) != length:
+        raise ValueError("truncated ELF table")
+    return data
+
+
+def dynamic_flags(f, dynamic):
+    size = dynamic.filesz
+    if not 0 < size <= 1024 * 1024 or size % DYN.size:
+        raise ValueError("invalid or unsupported PT_DYNAMIC size")
+    flags = {}
+    for tag, value in DYN.iter_unpack(read_at(f, dynamic.offset, size)):
+        if tag == DT_NULL:
+            return flags.get(DT_FLAGS, 0), flags.get(DT_FLAGS_1, 0)
+        if tag in (DT_FLAGS, DT_FLAGS_1):
+            if tag in flags:
+                raise ValueError("duplicate dynamic flags")
+            flags[tag] = value
+    raise ValueError("unterminated PT_DYNAMIC")
+
+
+def inspect(f):
+    size = os.fstat(f.fileno()).st_size
+    header = EHDR.unpack(read_at(f, 0, EHDR.size))
+    ident, kind, machine, version, entry, phoff = header[:6]
+    ehsize, entsize, count = header[8:11]
+    # EI_CLASS=64, EI_DATA=little-endian, EI_VERSION=1, EI_OSABI=FreeBSD.
+    if (ident[:8] != b"\x7fELF\x02\x01\x01\x09" or machine != EM_AMD64
+            or version != 1 or kind not in (ET_DYN, ET_EXEC)):
+        raise ValueError("expected a FreeBSD amd64 ELF executable")
+    if (ehsize != EHDR.size or entsize != PHDR.size or not 0 < count < 65535
+            or phoff < ehsize or phoff + count * entsize > size):
+        raise ValueError("invalid or unsupported program header table")
+
+    loads, unique = [], {}
+    for row in PHDR.iter_unpack(read_at(f, phoff, count * entsize)):
+        seg = Segment(*row)
+        if seg.offset + seg.filesz > size or seg.addr + seg.memsz > 2**64:
+            raise ValueError("segment out of range")
+        if seg.kind == PT_LOAD:
+            if seg.filesz > seg.memsz:
+                raise ValueError("invalid PT_LOAD size")
+            loads.append(seg)
+        elif seg.kind in (PT_DYNAMIC, PT_INTERP, PT_GNU_STACK, PT_GNU_RELRO):
+            if seg.kind in unique:
+                raise ValueError(f"duplicate program header {seg.kind:#x}")
+            unique[seg.kind] = seg
+
+    # A file-backed address must identify just one load segment.
+    mapped = sorted((p.addr, p.addr + p.memsz) for p in loads if p.memsz)
+    if any(end > start for (_, end), (start, _) in zip(mapped, mapped[1:])):
+        raise ValueError("overlapping PT_LOAD ranges")
+    interp = unique.get(PT_INTERP)
+    if (not interp or interp.filesz > 64 or
+            read_at(f, interp.offset, interp.filesz) not in
+            (b"/libexec/ld-elf.so.1\0", b"/usr/libexec/ld-elf.so.1\0")):
+        raise ValueError("expected a FreeBSD dynamic executable with PT_INTERP")
+    if not entry or not any(p.flags & PF_X and p.addr <= entry < p.addr + p.filesz
+                            for p in loads):
+        raise ValueError("missing file-backed executable entry point")
+    dynamic = unique.get(PT_DYNAMIC)
+    if not dynamic or dynamic.filesz != dynamic.memsz or not any(
+            p.addr <= dynamic.addr and dynamic.addr + dynamic.filesz <= p.addr + p.filesz
+            and dynamic.addr - p.addr == dynamic.offset - p.offset for p in loads):
+        raise ValueError("missing or unmapped PT_DYNAMIC")
+
+    flags, flags1 = dynamic_flags(f, dynamic)
+    stack = unique.get(PT_GNU_STACK)
+    relro = unique.get(PT_GNU_RELRO)
+    # Match the NOW flags consumed by FreeBSD libexec/rtld-elf/rtld.c.
+    return {
+        "PIE (ET_DYN and DF_1_PIE)": kind == ET_DYN and bool(flags1 & DF_1_PIE),
+        "NX stack (RW PT_GNU_STACK)": stack is not None and stack.flags == (PF_R | PF_W),
+        "RELRO covering PT_DYNAMIC": (relro is not None and relro.addr <= dynamic.addr
+                                      and dynamic.addr + dynamic.memsz <= relro.addr + relro.memsz),
+        "NOW (immediate binding)": bool(flags & DF_BIND_NOW or flags1 & DF_1_BIND_NOW),
+        "No W+X PT_LOAD": not any(p.flags & PF_W and p.flags & PF_X for p in loads),
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("binary", help="path to the staged ELF file")
+    args = parser.parse_args(argv)
+    try:
+        # Do not block on an accidental FIFO argument.
+        with open(args.binary, "rb", opener=lambda p, flags: os.open(p, flags | os.O_NONBLOCK)) as f:
+            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+                raise ValueError("expected a regular file")
+            checks = inspect(f)
+    except (OSError, ValueError) as exc:
+        print(f"check-elf-hardening: {args.binary}: {exc}", file=sys.stderr)
+        return 2
+    print(f"{args.binary} (static ELF evidence only)")
+    for name, passed in checks.items():
+        print(f"{'PASS' if passed else 'FAIL'}  {name}")
+    return 0 if all(checks.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
