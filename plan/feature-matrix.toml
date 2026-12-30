@@ -793,12 +793,14 @@ source = ["plan/12-WORK-PLAN-AND-RED-TEAM.md §6", "plan/08-TESTING-AND-VERIFICA
 id = "S-REN-12"
 group = "Capsicum renderer sandbox"
 title = "Site isolation"
-need = "Each site gets its own renderer process."
+need = "Documents from incompatible sites are isolated in distinct renderer processes."
 priority = "should"
 phase = 2
 implemented = "inherited"
 built = "v0.20.3.1-1"
-tested = "planned"
+tested = "written"
+tests = ["freebsd/tests/browser/tests/test_51_sandbox.py::test_cross_site_iframe_has_its_own_target", "freebsd/tools/tests/test_site_isolation.py"]
+notes = "A loopback cross-site iframe and same-origin control check frame targets and document access. Synthetic DevTools replies tested. Process locks and target browser results are still unverified."
 planned_test = "functional suite: two sites in two tabs run in two renderers (procstat)"
 source = ["helium-freebsd-security-port-spec.md §13.3", "plan/06-SECURITY-MODEL.md §11"]
 

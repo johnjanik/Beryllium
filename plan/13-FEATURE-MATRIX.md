@@ -31,7 +31,7 @@ Open must and should items in phase 2, in matrix order (`freebsd/tools/feature-m
 - `S-REN-09` Fail closed (must; implemented: partial, tested: written)
 - `S-REN-10` No escape-hatch switches (must; implemented: partial, tested: planned)
 - `S-REN-11` Attacker hook for testing (must; implemented: todo, tested: planned)
-- `S-REN-12` Site isolation (should; implemented: inherited, tested: planned)
+- `S-REN-12` Site isolation (should; implemented: inherited, tested: written)
 - `S-KRN-02` Readable sysctls reviewed (should; implemented: partial, tested: planned)
 - `S-KRN-03` Kernel advisory check (must; implemented: partial, tested: passing)
 - `S-SHM-04` No shared socket directories (must; implemented: todo, tested: planned)
@@ -224,7 +224,7 @@ The sandbox and hardening work, Beryllium's reason to exist. By default nothing 
 | `S-REN-09` | **Fail closed.** In the production package any sandbox setup failure ends the renderer; the separate beryllium-devel package may run unconfined and says NOT SANDBOXED. *The one-package decision in plan/18 supersedes the separate package goal. Requested lockdown now requires a single thread, successful directory closes and rights reductions, and no-new-privileges support with hardening selected. Synthetic setup tests only. No native build of this change. The default remains off.* | must | 2 | **partial**<br>`freebsd/ports/www/beryllium-devel/Makefile`<br>`patches/security/beryllium-lockdown-preconditions.patch` | no | **written**<br>`freebsd/tools/tests/test_lockdown_policy.py` | helium-freebsd-security-port-spec.md §2.3<br>plan/06-SECURITY-MODEL.md §3.4<br>plan/01-PROJECT-CHARTER.md D5 |
 | `S-REN-10` | **No escape-hatch switches.** The production package ignores --no-sandbox, launcher prefixes, --js-flags, site-isolation and web-security switches, remote debugging and --load-extension, and its wrapper adds none. *Only the wrapper part is done. Remote debugging and --load-extension are not in the RT-12 list yet.* | must | 2 | **partial**<br>`freebsd/ports/www/beryllium/files/beryllium.in` | v0.20.3.1-1 | **planned**<br>sandbox suite: switch-table diff; --no-sandbox has no effect in production | helium-freebsd-security-port-spec.md §6.1<br>plan/06-SECURITY-MODEL.md §3.4<br>RT-12 |
 | `S-REN-11` | **Attacker hook for testing.** A devel-only switch runs the red-team probes inside each confined process type; it is absent from production builds. | must | 2 | **todo** | no | **planned**<br>build test proving the hook is absent from production | plan/12-WORK-PLAN-AND-RED-TEAM.md §6<br>plan/08-TESTING-AND-VERIFICATION.md §2.2 |
-| `S-REN-12` | **Site isolation.** Each site gets its own renderer process. | should | 2 | **inherited** | v0.20.3.1-1 | **planned**<br>functional suite: two sites in two tabs run in two renderers (procstat) | helium-freebsd-security-port-spec.md §13.3<br>plan/06-SECURITY-MODEL.md §11 |
+| `S-REN-12` | **Site isolation.** Documents from incompatible sites are isolated in distinct renderer processes. *A loopback cross-site iframe and same-origin control check frame targets and document access. Synthetic DevTools replies tested. Process locks and target browser results are still unverified.* | should | 2 | **inherited** | v0.20.3.1-1 | **written**<br>`freebsd/tests/browser/tests/test_51_sandbox.py::test_cross_site_iframe_has_its_own_target`<br>`freebsd/tools/tests/test_site_isolation.py` | helium-freebsd-security-port-spec.md §13.3<br>plan/06-SECURITY-MODEL.md §11 |
 
 ### Kernel facts
 
