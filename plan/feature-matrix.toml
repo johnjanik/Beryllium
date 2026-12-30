@@ -2285,12 +2285,12 @@ priority = "must"
 phase = 2
 implemented = "partial"
 built = "no"
-tested = "passing"
-where = ["freebsd/tests/browser/tests/test_50_sandbox.py", "freebsd/tests/browser/berytest/capsicum.py"]
-tests = ["freebsd/tools/tests/test_sandbox_gate.py"]
+tested = "written"
+where = ["freebsd/tests/browser/berytest/soak.py", "freebsd/tests/browser/tests/test_51_sandbox.py", "freebsd/tests/browser/tests/test_50_sandbox.py", "freebsd/tests/browser/berytest/capsicum.py"]
+tests = ["freebsd/tools/tests/test_soak.py", "freebsd/tools/tests/test_lockdown_hardening.py", "freebsd/tools/tests/test_sandbox_gate.py"]
 evidence = "the gate's negative scenarios (every renderer unconfined, a mixed set, an unreadable renderer) fail under test_sandbox_gate.py, 7 Nov 2026; native runs per build are recorded on the S-REN rows"
 source = ["plan/08-TESTING-AND-VERIFICATION.md §2.2", "plan/16-ADVERSARIAL-REVIEW-2026-11-07.md"]
-notes = "The sandbox group surveys by default and is a gate when the run requests the lockdown (plan/16 BER-04). Not yet: every S row's planned test, repetition across renderer creation and replacement, per-descriptor fcntl and ioctl assertions, injection of foreign descriptors; those need the FreeBSD test machine (R-TST-06)."
+notes = "Gate 3 requires all 14 core checks for a clean full lockdown run. Earlier and unidentified runs cannot establish readiness. The prior browser results predate the stricter checks. The sandbox group surveys by default and is a gate when the run requests the lockdown (plan/16 BER-04). Not yet: every S row's planned test, repetition across renderer creation and replacement, per-descriptor fcntl and ioctl assertions, injection of foreign descriptors; those need the FreeBSD test machine (R-TST-06)."
 
 [[feature]]
 id = "R-TST-03"

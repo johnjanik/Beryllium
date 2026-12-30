@@ -12,7 +12,7 @@ Status as of 2026-12-09, latest release v0.22.7.24. Every feature the project mu
 | Privacy | 32 | 18 | 10 | 9 |
 | Security | 59 | 45 | 8 | 17 |
 | Build, packaging and install | 22 | 16 | 11 | 11 |
-| Testing, release and maintenance | 17 | 13 | 5 | 5 |
+| Testing, release and maintenance | 17 | 13 | 5 | 4 |
 
 "Implemented" counts done and inherited; "tested" counts passing and manual.
 
@@ -50,7 +50,7 @@ Open must and should items in phase 2, in matrix order (`freebsd/tools/feature-m
 - `S-STA-02` Honest sandbox claims (must; implemented: partial, tested: passing)
 - `S-STA-04` Lockdown log (must; implemented: partial, tested: planned)
 - `S-SUP-02` Allocator hardening and CFI (must; implemented: partial, tested: none)
-- `R-TST-02` Sandbox suite (must; implemented: partial, tested: passing)
+- `R-TST-02` Sandbox suite (must; implemented: partial, tested: written)
 - `R-TST-03` Functional coverage (should; implemented: partial, tested: none)
 - `R-TST-04` Resource suite (should; implemented: todo, tested: none)
 
@@ -373,7 +373,7 @@ Test infrastructure, CI, releases, keeping up with Helium, Chromium and FreeBSD,
 | ID | Feature | Priority | Phase | Implemented | Built | Tested | Source |
 |---|---|---|---|---|---|---|---|
 | `R-TST-01` | **Browser test suite.** freebsd/tests/browser drives the installed browser in throwaway profiles and writes a report users can attach to a bug. | must | 1 | **done**<br>`freebsd/tests/browser/run` | no | **passing**<br>`.github/workflows/freebsd-checks.yml`<br>owner, 0.20.3.1: full run 4 Nov 2026, 22 pass, 1 fail (flags label); harness also runs in CI against Chrome | plan/12-WORK-PLAN-AND-RED-TEAM.md §11 |
-| `R-TST-02` | **Sandbox suite.** The sandbox tests (08 section 2.2) run against each build and turn every S row's planned test into a real one. *The sandbox group surveys by default and is a gate when the run requests the lockdown (plan/16 BER-04). Not yet: every S row's planned test, repetition across renderer creation and replacement, per-descriptor fcntl and ioctl assertions, injection of foreign descriptors; those need the FreeBSD test machine (R-TST-06).* | must | 2 | **partial**<br>`freebsd/tests/browser/tests/test_50_sandbox.py`<br>`freebsd/tests/browser/berytest/capsicum.py` | no | **passing**<br>`freebsd/tools/tests/test_sandbox_gate.py`<br>the gate's negative scenarios (every renderer unconfined, a mixed set, an unreadable renderer) fail under test_sandbox_gate.py, 7 Nov 2026; native runs per build are recorded on the S-REN rows | plan/08-TESTING-AND-VERIFICATION.md §2.2<br>plan/16-ADVERSARIAL-REVIEW-2026-11-07.md |
+| `R-TST-02` | **Sandbox suite.** The sandbox tests (08 section 2.2) run against each build and turn every S row's planned test into a real one. *Gate 3 requires all 14 core checks for a clean full lockdown run. Earlier and unidentified runs cannot establish readiness. The prior browser results predate the stricter checks. The sandbox group surveys by default and is a gate when the run requests the lockdown (plan/16 BER-04). Not yet: every S row's planned test, repetition across renderer creation and replacement, per-descriptor fcntl and ioctl assertions, injection of foreign descriptors; those need the FreeBSD test machine (R-TST-06).* | must | 2 | **partial**<br>`freebsd/tests/browser/berytest/soak.py`<br>`freebsd/tests/browser/tests/test_51_sandbox.py`<br>`freebsd/tests/browser/tests/test_50_sandbox.py`<br>`freebsd/tests/browser/berytest/capsicum.py` | no | **written**<br>`freebsd/tools/tests/test_soak.py`<br>`freebsd/tools/tests/test_lockdown_hardening.py`<br>`freebsd/tools/tests/test_sandbox_gate.py`<br>the gate's negative scenarios (every renderer unconfined, a mixed set, an unreadable renderer) fail under test_sandbox_gate.py, 7 Nov 2026; native runs per build are recorded on the S-REN rows | plan/08-TESTING-AND-VERIFICATION.md §2.2<br>plan/16-ADVERSARIAL-REVIEW-2026-11-07.md |
 | `R-TST-03` | **Functional coverage.** Every functional item in plan/08 section 2.4 has a test, and the functional tests also run with the sandbox off in the devel package. | should | 2 | **partial**<br>`freebsd/tests/browser/tests` | no | **none** | plan/08-TESTING-AND-VERIFICATION.md §2.4 |
 | `R-TST-04` | **Resource suite.** The resource tests (08 section 2.5) measure limits and exhaustion. | should | 2 | **todo** | no | **none** | plan/08-TESTING-AND-VERIFICATION.md §2.5 |
 | `R-TST-05` | **Linux CI.** CI checks build arguments, port sync, Helium drift, review debt, shell scripts, the browser harness and this matrix on every push, with actions pinned by commit. *From 9 Nov 2026: CodeQL code scanning (Python, JavaScript, the workflows) as an advanced setup, with the FreeBSD port's patch files excluded (the ports convention names a patch after the file it patches, so a diff of a .py file is itself *.py and GitHub's default setup parsed them as code); Dependabot keeps the commit-pinned actions current.* | must | 6 | **done**<br>`.github/workflows/freebsd-checks.yml`<br>`.github/workflows/codeql.yml`<br>`.github/codeql/codeql-config.yml`<br>`.github/dependabot.yml` | no | **passing**<br>`freebsd/tools/tests/test_feature_matrix.py`<br>GitHub Actions on every push | plan/08-TESTING-AND-VERIFICATION.md §4<br>RT-10 |

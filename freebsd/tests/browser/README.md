@@ -49,10 +49,9 @@ it they are skipped. Useful options:
   rights cannot be read (`security.bsd.unprivileged_proc_debug=1` is
   needed), or if any descriptor is outside the policy. Without the switch
   it records what it sees and skips what it cannot observe.
-  `,BerylliumCapsicumTrap` stops a renderer at its first refused call;
-  processes in capability mode cannot write core dumps, so run the
-  `capsicum` survey with the same switch to see which calls they are
-  refused.
+  The sandbox group also checks a cross-site iframe served on loopback,
+  with a same-origin frame as the control. The trap report records calls
+  refused after lockdown on recent builds.
 - `run --lockdown --repeat 100`: that many runs one after another, each a
   process of its own with its own directory (`run-001`, ...) under the
   results directory, so a run that hangs (thirty minutes without ending)
@@ -61,9 +60,13 @@ it they are skipped. Useful options:
   (`~/beryllium-test-results/ledger.jsonl`, or `--ledger FILE`): when,
   which boot, the package version, lockdown or not, whole suite or some
   groups, what the lockdown gate checked, the result and what did not
-  pass (a whole-suite lockdown run from before 12 November 2026, when the
-  gate read only the end of the lockdown's log, has no such mark: the
-  tally keeps it and does not count it). `run --tally` reads it and
+  pass. Gate 3 requires all 14 checks listed in
+  [soak.py](berytest/soak.py) to pass. A missing or skipped required
+  result breaks the streak even when the individual unittest command
+  exits successfully. The debugger survey and experimental utility
+  check may skip. Earlier gates remain in the ledger as history. An
+  unknown package cannot qualify. Keep a separate ledger for each build
+  if two binaries use the same version. `run --tally` reads it and
   says, per package version, how many whole-suite lockdown runs in a row
   were clean, over how many boots, and what is still missing from the bar
   for turning the lockdown on by default (100 in a row, 3 boots, 20 with
